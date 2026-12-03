@@ -92,6 +92,7 @@ import {
   normalizeAgentToolRegistration,
   normalizeCliRegistration,
   normalizeHttpRouteRegistration,
+  normalizeOwnerHttpRouteRegistration,
   normalizeInteractionRequest,
   normalizeMentionProviderRegistration,
   normalizeRealtimePayload,
@@ -190,7 +191,7 @@ type PluginThreadEventHandlers = {
 export interface PluginHttpRouteRecord {
   method: string;
   path: string;
-  auth: PluginHttpAuthMode;
+  auth: PluginHttpAuthMode | "owner";
   oauthScope: string | null;
   handler: PluginHttpHandler;
 }
@@ -876,9 +877,20 @@ export function createPluginApi(options: {
         path,
         handler,
         opts,
-        httpRoutes,
+        httpRoutes.filter((route) => route.auth !== "owner"),
       );
       httpRoutes.push({ ...route, handler });
+    },
+    experimental_ownerRoute(method, path, handler) {
+      assertLive();
+      httpRoutes.push(
+        normalizeOwnerHttpRouteRegistration(
+          method,
+          path,
+          handler,
+          httpRoutes.filter((route) => route.auth === "owner"),
+        ),
+      );
     },
     experimental_websocket(path, handler, opts) {
       assertLive();

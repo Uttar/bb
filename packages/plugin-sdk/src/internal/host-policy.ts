@@ -39,6 +39,8 @@ import type {
   PluginHookHandler,
   PluginHookName,
   PluginHttpAuthMode,
+  PluginHttpHandler,
+  PluginHttp,
   PluginHttpRouteOptions,
   PluginInteractionRequest,
   PluginMentionProviderRegistration,
@@ -3119,6 +3121,39 @@ export function normalizeHttpRouteRegistration(
     );
   }
   return { method: normalizedMethod, path, auth, oauthScope };
+}
+
+export function normalizeOwnerHttpRouteRegistration(
+  method: string,
+  path: string,
+  handler: Parameters<PluginHttp["experimental_ownerRoute"]>[2],
+  existingRoutes: readonly { method: string; path: string }[],
+): {
+  method: string;
+  path: string;
+  auth: "owner";
+  oauthScope: null;
+  handler: PluginHttpHandler;
+} {
+  const route = normalizeHttpRouteRegistration(
+    method,
+    path,
+    handler,
+    undefined,
+    existingRoutes,
+  );
+  return {
+    ...route,
+    auth: "owner",
+    oauthScope: null,
+    handler: ({ req }) =>
+      handler({
+        method: req.method,
+        url: req.url,
+        signal: req.raw.signal,
+        json: () => req.json<unknown>(),
+      }),
+  };
 }
 
 export function normalizeWebSocketRouteRegistration(

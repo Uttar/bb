@@ -420,6 +420,7 @@ export interface PluginService {
     id: string,
     method: string,
     path: string,
+    ownerOnly?: boolean,
   ): PluginWireLookup<PluginHttpRouteRecord>;
   getWebSocketRoute(
     id: string,
@@ -2244,11 +2245,14 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
           };
     },
 
-    getHttpRoute(id, method, path) {
+    getHttpRoute(id, method, path, ownerOnly = false) {
       const normalizedMethod = method.toUpperCase();
       return wireLookup(id, (plugin) =>
         plugin.handle.httpRoutes.find(
-          (route) => route.method === normalizedMethod && route.path === path,
+          (route) =>
+            route.method === normalizedMethod &&
+            route.path === path &&
+            (route.auth === "owner") === ownerOnly,
         ),
       );
     },

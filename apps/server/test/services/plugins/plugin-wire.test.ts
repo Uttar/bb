@@ -14,11 +14,13 @@ import { setExperiments, setRequireSignIn } from "@bb/db";
 import WebSocket, { type ClientOptions, type RawData } from "ws";
 import {
   createTestAppHarness,
+  createTestDaemonHostKey,
   startTestServer,
   localAuthorization,
   type RunningTestServer,
   type TestAppHarness,
 } from "../../helpers/test-app.js";
+import { accessCookieName } from "../../../src/request-access.js";
 import { createMockHubSocket } from "../../helpers/mock-hub-socket.js";
 
 const BASE = "http://127.0.0.1:3334";
@@ -57,6 +59,10 @@ const WIRE_SOURCE = `
     },
   });
   export default function plugin(bb: any) {
+    bb.http.experimental_ownerRoute("POST", "/echo", async (request: import("@get-bb/plugin-sdk").ExperimentalPluginOwnerHttpRequest) =>
+      Response.json({ body: await request.json(), keys: Object.keys(request).sort() }, {
+        headers: { "cache-control": "public" },
+      }));
     bb.http.route("GET", "/hello", (c: any) => c.json({ message: "hello v1" }));
     bb.http.route("POST", "/echo", async (c: any) =>
       c.json({ echoed: await c.req.json() }));
@@ -264,6 +270,134 @@ describe("plugin wire surfaces (http/rpc dispatcher + realtime)", () => {
   afterEach(async () => {
     await harness.pluginService.stop();
     await harness.cleanup();
+  });
+
+  it("authorizes owner HTTP before lookup and keeps browser credentials out of handlers", async () => {
+    const path = "/api/v1/plugins/wire/owner-http/echo";
+    const remoteAddress = "127.0.0.1";
+    const body = { principal: { kind: "owner", via: "credential" } };
+    const request = (
+      options: {
+        path?: string;
+        peer?: string;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      harness.app.fetch(
+        new Request(BASE + (options.path ?? path), {
+          method: "POST",
+          headers: { "content-type": "application/json", ...options.headers },
+          body: JSON.stringify(body),
+        }),
+        {
+          incoming: {
+            socket: { remoteAddress: options.peer ?? remoteAddress },
+          },
+        },
+      );
+    const authorization = await localAuthorization(harness.config.dataDir);
+    const owner = { authorization };
+    const gate = { "x-bb-tunnel-marker": harness.deps.access.tunnelMarker };
+    const cookieName = accessCookieName(harness.config.serverPort);
+    const cookie = (secureOnly: boolean) => {
+      const session = harness.deps.access.createBrowserSession({
+        label: "Owner browser",
+        origin: BASE,
+        secureOnly,
+      });
+      return { cookie: cookieName + "=" + session.token };
+    };
+    const browser = cookie(false);
+    const secureBrowser = cookie(true);
+    const token = await harness.pluginService.httpToken("wire");
+    if (token === undefined) throw new Error("Missing fixture token");
+
+    const anonymous = await request();
+    expect(anonymous.status).toBe(401);
+    setRequireSignIn(harness.db, false);
+    const open = await request({ headers: { "x-bb-gate-auth": "session" } });
+    expect(open.status).toBe(403);
+    const missing = await request({
+      path: path.replace("/wire/", "/ghost/"),
+    });
+    expect(missing.status).toBe(403);
+    expect(await missing.json()).toEqual(await open.json());
+    const rejected: Parameters<typeof request>[0][] = [
+      { headers: { authorization: `Bearer ${createTestDaemonHostKey()}` } },
+      { headers: { ...gate, "x-bb-gate-auth": "machine" } },
+      { headers: { "x-bb-plugin-token": token } },
+      { path: path + "?token=" + encodeURIComponent(token) },
+      { headers: owner, peer: "192.0.2.10" },
+    ];
+    for (const options of rejected) {
+      expect((await request(options)).status).toBe(403);
+    }
+    expect(
+      (
+        await request({
+          headers: {
+            ...gate,
+            "x-bb-gate-auth": "oauth",
+            "x-bb-gate-oauth-scope": "bb",
+          },
+        })
+      ).status,
+    ).toBe(401);
+    expect((await request({ headers: secureBrowser })).status).toBe(403);
+    expect(
+      (
+        await request({
+          headers: { ...secureBrowser, "x-forwarded-proto": "https" },
+          peer: "192.0.2.10",
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request({
+          headers: { ...browser, origin: EVIL_ORIGIN },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request({
+          headers: { ...browser, "content-type": "text/plain" },
+        })
+      ).status,
+    ).toBe(415);
+
+    for (const headers of [
+      owner,
+      { ...gate, "x-bb-gate-auth": "session" },
+      { ...browser, origin: BASE },
+      { ...secureBrowser, "x-forwarded-proto": "https" },
+    ]) {
+      const response = await request({ headers });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({
+        body,
+        keys: ["json", "method", "signal", "url"],
+      });
+    }
+
+    const legacy = await request({
+      path: path.replace("/owner-http/", "/http/"),
+    });
+    expect(await legacy.json()).toEqual({ echoed: body });
+    expect(
+      (
+        await request({
+          path: path.replace("/echo", "/socket"),
+          headers: owner,
+        })
+      ).status,
+    ).toBe(404);
+
+    await harness.pluginService.setEnabled("wire", false);
+    expect((await request()).status).toBe(403);
+    expect((await request({ headers: owner })).status).toBe(503);
   });
 
   it("serves a registered route for local requests (no origin, and app origins)", async () => {
@@ -1056,6 +1190,21 @@ describe("plugin WebSocket routes", () => {
     sockets.clear();
     await server.pluginService.stop();
     await server.close();
+  });
+
+  it("denies a real plugin SDK caller while its ordinary API access works", async () => {
+    server.pluginService.bindSdk({ baseUrl: server.baseUrl });
+    const api = server.pluginService.getApi("wire");
+    if (api === undefined) throw new Error("Missing wire fixture");
+    const { plugins } = await api.sdk.plugins.list();
+    expect(plugins.some((plugin) => plugin.id === "wire")).toBe(true);
+    await expect(
+      api.sdk.plugins.experimental_callOwnerHttp({
+        pluginId: "wire",
+        method: "POST",
+        path: "/echo",
+      }),
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it("upgrades an exact path and preserves the ordinary HTTP route on it", async () => {

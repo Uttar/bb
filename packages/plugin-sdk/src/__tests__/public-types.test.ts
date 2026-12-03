@@ -80,6 +80,7 @@ const EXPECTED_BACKEND_ROOT_TYPE_EXPORTS = [
   "PluginDispatchExecutionSources",
   "PluginDispatchInput",
   "PluginEvents",
+  "ExperimentalPluginOwnerHttpRequest",
   "ExperimentalPluginWebSocket",
   "ExperimentalPluginWebSocketContext",
   "ExperimentalPluginWebSocketHandler",

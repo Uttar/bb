@@ -1310,6 +1310,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "RPC error codes may grow: switch on error.code with a fallback. Newer server codes become unknown_error with the original serverCode; transport_error and invalid_response cover client failures. CLI output preserves unknown codes",
           "Before a handler runs, the route fails with plugin_not_found (404), plugin_not_running (503), invalid_caller (403), forbidden_origin (403) or unsupported_media_type (415)",
           'An HTTP route with auth "local" and experimental_oauthScope also admits OAuth clients a gate let in with that scope; a client without it gets 403 before the handler runs',
+          "Register owner-only HTTP with bb.http.experimental_ownerRoute(method, path, handler). It runs under /api/v1/plugins/<id>/owner-http and requires a signed-in device, Connect owner session or local owner token over loopback. Browser writes require a trusted origin when present and application/json. The handler gets method, URL, signal and json() without access credentials.",
+          "Detect support with typeof bb.http.experimental_ownerRoute === 'function'. Hide the action when absent. Clients can use same-origin fetch, sdk.plugins.experimental_callOwnerHttp, or bb plugin owner-http with a signed-in CLI. Calls made by the plugin backend SDK use plugin identity and are refused.",
         ],
         apiSymbols: [
           "PluginRpc",
@@ -1320,6 +1322,9 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "PluginBbSdk.plugins.experimental_discoverRpc",
           "PluginHttp",
           "PluginHttpRouteOptions",
+          "PluginHttp.experimental_ownerRoute",
+          "PluginBbSdk.plugins.experimental_callOwnerHttp",
+          "ExperimentalPluginOwnerHttpRequest",
           "PluginRealtime",
           "useRpc",
           "experimental_useRpcQuery",

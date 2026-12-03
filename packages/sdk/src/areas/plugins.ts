@@ -4,7 +4,7 @@ import {
   type PluginUpdateJob,
 } from "@bb/server-contract";
 export type { PluginUpdateJob } from "@bb/server-contract";
-import { jsonValueSchema, type JsonValue } from "@bb/domain";
+import { jsonValueSchema, pluginIdSchema, type JsonValue } from "@bb/domain";
 import {
   installedPluginSchema,
   pluginRpcDiscoveryQuerySchema,
@@ -321,6 +321,13 @@ export interface PluginsArea {
     args: PluginApplyUpdateArgs,
   ): Promise<PluginUpdateJob>;
   experimental_updateJobs: PluginUpdateJobsArea;
+  experimental_callOwnerHttp(args: {
+    pluginId: string;
+    method: string;
+    path: string;
+    body?: JsonValue;
+    signal?: AbortSignal;
+  }): Promise<Response>;
   callRpc<TOutput>(args: PluginRpcArgs<TOutput>): Promise<TOutput>;
   checkUpdates(
     args?: PluginCheckUpdatesArgs,
@@ -364,15 +371,20 @@ function pluginPath(pluginId: string, suffix = ""): string {
 export function createPluginsArea(args: CreateSdkAreaArgs): PluginsArea {
   const { transport } = args;
 
+  function requestUrl(path: string): string {
+    return transport.baseUrl
+      ? `${transport.baseUrl.replace(/\/$/u, "")}${path}`
+      : path;
+  }
+
   async function requestParsed<TOutput>(
     path: string,
     schema: z.ZodType<TOutput>,
     init?: RequestInit,
   ): Promise<TOutput> {
-    const url = transport.baseUrl
-      ? `${transport.baseUrl.replace(/\/$/u, "")}${path}`
-      : path;
-    const response = await transport.resolve(transport.fetch(url, init));
+    const response = await transport.resolve(
+      transport.fetch(requestUrl(path), init),
+    );
     const json: unknown = await response.json();
     return schema.parse(json);
   }
@@ -645,6 +657,40 @@ export function createPluginsArea(args: CreateSdkAreaArgs): PluginsArea {
         `/api/v1/plugins/rpc?${params}`,
         pluginRpcDiscoveryResponseSchema,
         { signal: input.signal },
+      );
+    },
+    async experimental_callOwnerHttp({ pluginId, method, path, body, signal }) {
+      const prefix = pluginPath(pluginIdSchema.parse(pluginId), "/owner-http");
+      const target = new URL(prefix + path, "http://plugin.invalid");
+      if (
+        !path.startsWith("/") ||
+        path.includes("#") ||
+        target.pathname !== prefix + path.split("?", 1)[0]
+      ) {
+        throw new Error(
+          "Owner HTTP requires a plugin-relative path starting with /",
+        );
+      }
+      const normalizedMethod = method.toUpperCase();
+      const hasBody =
+        normalizedMethod !== "GET" &&
+        normalizedMethod !== "HEAD" &&
+        normalizedMethod !== "OPTIONS";
+      if (!hasBody && body !== undefined) {
+        throw new Error("This owner HTTP method cannot send a JSON body");
+      }
+      return transport.resolve(
+        transport.fetch(requestUrl(target.pathname + target.search), {
+          method: normalizedMethod,
+          redirect: "error",
+          signal,
+          ...(hasBody
+            ? {
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body ?? null),
+              }
+            : {}),
+        }),
       );
     },
     async callRpc(input) {

@@ -306,6 +306,7 @@ It lists primary and selected-only models. Use `--selected-model <model-id>` to 
 - `bb plugin publish`
 - `bb plugin dev`
 - `bb plugin reload`
+- `bb plugin owner-http`
 - `bb plugin rpc`
 - `bb plugin rpc list`
 - `bb plugin rpc inspect`

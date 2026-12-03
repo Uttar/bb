@@ -26,6 +26,7 @@ import {
   normalizeAgentToolRegistration,
   normalizeCliRegistration,
   normalizeHttpRouteRegistration,
+  normalizeOwnerHttpRouteRegistration,
   normalizeInteractionRequest,
   normalizeMentionProviderRegistration,
   normalizePluginAgentConfiguration,
@@ -184,7 +185,7 @@ export interface FakeLogEntry {
 export interface FakeHttpRouteRecord {
   method: string;
   path: string;
-  auth: PluginHttpAuthMode;
+  auth: PluginHttpAuthMode | "owner";
   oauthScope: string | null;
   handler: PluginHttpHandler;
 }
@@ -436,14 +437,15 @@ export interface FakePluginBehaviorDrivers {
   ): Promise<PluginCliExecutionResult>;
   /**
    * Dispatch a request to a registered `bb.http` route (exact method+path
-   * match, like the host's V1 router) through a real Hono context. Auth
-   * modes are not enforced. A throwing handler yields the host's 500
+   * match, like the host's V1 router). Set experimental_ownerHttp to
+   * dispatch to an owner route. This helper exercises handler behavior.
+   * The real server enforces authentication. A throwing handler yields the host's 500
    * `{ ok: false, error: "plugin route failed: …" }` response.
    */
   fetchHttp(
     method: string,
     path: string,
-    init?: RequestInit,
+    init?: RequestInit & { experimental_ownerHttp?: boolean },
   ): Promise<Response>;
   /** Open and drive an exact-match `bb.http.experimental_websocket` route. */
   experimental_openWebSocket(
@@ -890,9 +892,20 @@ function createFakePluginHostInternal(
         path,
         handler,
         opts,
-        httpRoutes,
+        httpRoutes.filter((route) => route.auth !== "owner"),
       );
       httpRoutes.push({ ...route, handler });
+    },
+    experimental_ownerRoute(method, path, handler) {
+      assertLive();
+      httpRoutes.push(
+        normalizeOwnerHttpRouteRegistration(
+          method,
+          path,
+          handler,
+          httpRoutes.filter((route) => route.auth === "owner"),
+        ),
+      );
     },
     experimental_websocket(path, handler, opts) {
       assertLive();
@@ -2040,12 +2053,18 @@ function createFakePluginHostInternal(
       }
     },
 
-    async fetchHttp(method, path, init) {
+    async fetchHttp(
+      method,
+      path,
+      { experimental_ownerHttp = false, ...init } = {},
+    ) {
       const normalizedMethod = String(method).toUpperCase();
       const pathname = new URL(path, "http://plugin.test").pathname;
       const route = httpRoutes.find(
         (candidate) =>
-          candidate.method === normalizedMethod && candidate.path === pathname,
+          candidate.method === normalizedMethod &&
+          candidate.path === pathname &&
+          (candidate.auth === "owner") === experimental_ownerHttp,
       );
       if (!route) {
         throw new Error(

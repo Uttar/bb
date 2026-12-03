@@ -436,6 +436,8 @@ plugins.
 
 `bb plugin rpc call <plugin-id> <method> [--input-file <json-path>] [--json]` invokes a method using server-side schema validation. Omitting the input file sends JSON null. Input files avoid putting sensitive values in command arguments. Handler refusals print their code and message and exit non-zero: `forbidden` (403), `not_found` (404), `conflict` (409), or `invalid` (422).
 
+`bb plugin owner-http <plugin-id> <method> <path> [--input-file <json-path>]` calls a registered owner-only HTTP route and writes its response body to stdout. Use a path starting with `/` relative to the plugin owner HTTP namespace. For a write, omitting the input file sends JSON null. The command uses the CLI's local owner token or device sign-in from `bb access login`.
+
 ### Background updates
 
 `bb plugin update <id> --yes` starts a server job and waits by polling, so the activation stability check does not hold one HTTP request open. Add `--no-wait` to return immediately. Use `bb plugin update-jobs [job-id] --json` for progress and results, including automatic rollback. Queued/running updates continue after the CLI or app disconnects. Finished jobs remain for ten minutes; jobs do not survive server restarts. Running updates cannot be cancelled midway through activation.

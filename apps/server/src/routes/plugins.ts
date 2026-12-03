@@ -43,9 +43,13 @@ import { declineWebSocketCompression } from "../ws/compression.js";
 import {
   getRequestAccess,
   isAuthenticatedAccess,
+  isLoopbackPeer,
   UNAUTHENTICATED_MESSAGE,
 } from "../request-access.js";
-import { getGateOAuthScopes } from "../request-context.js";
+import {
+  getGateOAuthScopes,
+  getTrustedRemoteAddress,
+} from "../request-context.js";
 import {
   hashedAssetCacheControl,
   pluginImageResponse,
@@ -232,6 +236,25 @@ function localAuthProblem(
   });
 }
 
+function ownerRouteAuthProblem(context: Context, deps: PluginRoutesDeps) {
+  const access = getRequestAccess(context);
+  if (
+    access.kind !== "owner" ||
+    (access.via !== "connect" &&
+      access.via !== "credential" &&
+      !(
+        access.via === "local" &&
+        isLoopbackPeer(getTrustedRemoteAddress(context))
+      ))
+  ) {
+    return {
+      status: 403,
+      error: "This plugin route requires an owner sign-in",
+    } as const;
+  }
+  return browserRequestProblem(context, deps, { requireJsonForMutation: true });
+}
+
 function localRouteAuthProblem(
   context: Context,
   deps: PluginRoutesDeps,
@@ -285,8 +308,12 @@ async function tokenAuthProblem(
   return null;
 }
 
-function pluginHttpSubPath(context: Context, id: string): string {
-  const prefix = `/api/v1/plugins/${id}/http`;
+function pluginHttpSubPath(
+  context: Context,
+  id: string,
+  namespace = "http",
+): string {
+  const prefix = `/api/v1/plugins/${id}/${namespace}`;
   const requestPath = context.req.path;
   return requestPath.startsWith(prefix)
     ? requestPath.slice(prefix.length) || "/"
@@ -981,10 +1008,29 @@ export function registerPluginRoutes(
     );
   }
 
-  app.all("/plugins/:id/http/*", async (context) => {
-    const id = context.req.param("id");
-    const subPath = pluginHttpSubPath(context, id);
-    const lookup = plugins.getHttpRoute(id, context.req.method, subPath);
+  async function dispatchHttpRoute(
+    context: Context,
+    id: string,
+    namespace: "http" | "owner-http",
+  ): Promise<Response> {
+    const ownerOnly = namespace === "owner-http";
+    if (ownerOnly) {
+      context.header("Cache-Control", "no-store");
+      const problem = ownerRouteAuthProblem(context, deps);
+      if (problem) {
+        return context.json(
+          { ok: false, error: problem.error },
+          problem.status,
+        );
+      }
+    }
+    const subPath = pluginHttpSubPath(context, id, namespace);
+    const lookup = plugins.getHttpRoute(
+      id,
+      context.req.method,
+      subPath,
+      ownerOnly,
+    );
     if (lookup.outcome === "unknown-plugin") {
       return context.json({ ok: false, error: `unknown plugin "${id}"` }, 404);
     }
@@ -1013,7 +1059,12 @@ export function registerPluginRoutes(
     if (problem) {
       return context.json({ ok: false, error: problem.error }, problem.status);
     }
-    const fresh = plugins.getHttpRoute(id, context.req.method, subPath);
+    const fresh = plugins.getHttpRoute(
+      id,
+      context.req.method,
+      subPath,
+      ownerOnly,
+    );
     if (
       fresh.outcome !== "found" ||
       fresh.value.auth !== auth ||
@@ -1027,8 +1078,27 @@ export function registerPluginRoutes(
         503,
       );
     }
-    return plugins.invokeHttpRoute(fresh.owner, fresh.value, context);
-  });
+    const response = await plugins.invokeHttpRoute(
+      fresh.owner,
+      fresh.value,
+      context,
+    );
+    if (!ownerOnly) return response;
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "no-store");
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
+  app.all("/plugins/:id/http/*", (context) =>
+    dispatchHttpRoute(context, context.req.param("id"), "http"),
+  );
+  app.all("/plugins/:id/owner-http/*", (context) =>
+    dispatchHttpRoute(context, context.req.param("id"), "owner-http"),
+  );
 
   app.post("/plugins/:id/rpc/:method", async (context) => {
     const id = context.req.param("id");

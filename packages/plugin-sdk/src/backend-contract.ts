@@ -977,6 +977,13 @@ export interface PluginHttpRouteOptions {
   experimental_oauthScope?: string;
 }
 
+export interface ExperimentalPluginOwnerHttpRequest {
+  readonly method: string;
+  readonly url: string;
+  readonly signal: AbortSignal;
+  json(): Promise<unknown>;
+}
+
 export interface PluginHttp {
   /**
    * Register an HTTP route, mounted at
@@ -994,6 +1001,20 @@ export interface PluginHttp {
     path: string,
     handler: PluginHttpHandler,
     opts?: PluginHttpRouteOptions,
+  ): void;
+
+  /**
+   * Register an exact HTTP route under `/api/v1/plugins/<id>/owner-http`.
+   * Requires a signed-in device, a Connect owner session or the local owner
+   * token over loopback. Browser origin checks apply and writes require JSON.
+   * The handler receives only method, URL, cancellation signal and JSON body.
+   */
+  experimental_ownerRoute(
+    method: string,
+    path: string,
+    handler: (
+      request: ExperimentalPluginOwnerHttpRequest,
+    ) => Response | Promise<Response>,
   ): void;
 
   /**

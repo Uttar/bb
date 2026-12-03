@@ -844,6 +844,23 @@ Before stabilizing, audit it together with the RPC handler signal: whether
 every host-called handler should take one typed context with the signal, and
 whether a deadline belongs next to it.
 
+## `bb.http.experimental_ownerRoute`
+
+Registers an exact method and path in the `/api/v1/plugins/<id>/owner-http`
+namespace. Core authorizes the request with its existing access resolver before
+looking up the installed plugin. Only signed-in devices, Connect owner sessions
+and the owner token over loopback qualify. The handler receives a JSON request
+interface with no access headers or Hono context. Browser and CLI calls run the
+same dispatcher. `PluginsArea.experimental_callOwnerHttp` supplies the CLI's
+transport and is also usable by SDK clients. The fake plugin host supports
+`fetchHttp(..., { experimental_ownerHttp: true })` for handler tests.
+
+Agent Lead is the intended first consumer. Before stabilization, verify its
+operator-triggered browser and CLI calls and the fallback that skips registration
+and hides writes on hosts without this method. Review the browser-origin and
+credential matrix and whether a shared owner policy with other core routes is
+appropriate. There is no daemon protocol dependency.
+
 ## `bb.http.experimental_websocket`
 
 Registers an exact-path WebSocket upgrade in the plugin's

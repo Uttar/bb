@@ -970,6 +970,38 @@ export function registerPluginCommands(
     .description("Manage BB plugins")
     .enablePositionalOptions();
 
+  plugin
+    .command("owner-http <plugin-id> <method> <path>")
+    .description(
+      "Call a plugin's owner-only HTTP route using this CLI's BB sign-in",
+    )
+    .option("--input-file <path>", "Read the JSON request body from a file")
+    .action(
+      action(
+        async (
+          pluginId: string,
+          method: string,
+          path: string,
+          opts: { inputFile?: string },
+        ) => {
+          const response = await createCliBbSdk(
+            getUrl(),
+          ).plugins.experimental_callOwnerHttp({
+            pluginId,
+            method,
+            path,
+            body:
+              opts.inputFile === undefined
+                ? undefined
+                : jsonValueSchema.parse(
+                    JSON.parse(await readFile(opts.inputFile, "utf8")),
+                  ),
+          });
+          process.stdout.write(await response.text());
+        },
+      ),
+    );
+
   const rpc = plugin
     .command("rpc")
     .description("Inspect discoverable plugin RPC methods");
