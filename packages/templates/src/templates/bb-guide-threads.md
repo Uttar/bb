@@ -227,3 +227,7 @@ Lifecycle ownership:
   dependents; deleting it deletes them. Unarchive the owner before explicitly
   restoring a dependent. Stop does not cascade. Sidebar parents and ordinary
   forks keep their own policies.
+
+## Runtime resource metrics
+
+Run `bb thread runtime-metrics <thread-id>` as the signed-in owner to read CPU time during the sampling window, summed resident memory in bytes and process count. Use `--json` for machine-readable output. The thread must be visible and its Linux machine must be in `BB_RESOURCE_METRICS_HOST_IDS`. The `live-tree` coverage describes processes observed at both ends of the window. Shared provider processes, stopped runtimes and unsupported measurements return `{"status":"unavailable"}`.

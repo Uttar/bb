@@ -1,4 +1,5 @@
 export * from "./api-client.js";
+export * from "./api/resource-metrics.js";
 export * from "./api-types.js";
 export * from "./api/thread-background-tasks.js";
 export * from "./api/thread-tabs.js";
@@ -24,3 +25,10 @@ export type {
 } from "@bb/domain";
 
 export * from "./api/machine-environment.js";
+
+export {
+  hostMetricsSchema,
+  runtimeMetricsSchema,
+  type HostMetrics,
+  type RuntimeMetrics,
+} from "@bb/host-daemon-contract";

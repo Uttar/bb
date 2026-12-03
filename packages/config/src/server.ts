@@ -23,6 +23,7 @@ import {
   BB_APP_VERSION_ENV,
   BB_EXTERNAL_URL_ENV,
   BB_INHERITED_SKILLS_ROOTS_ENV,
+  BB_RESOURCE_METRICS_HOST_IDS_ENV,
   BB_MARKETPLACE_URL_ENV,
   BB_TELEMETRY_URL_ENV,
   BB_SERVER_BIND_HOST_ENV,
@@ -61,6 +62,7 @@ export interface ServerConfig
   BB_EXTERNAL_URL: string;
   BB_HOST_DAEMON_PORT: number;
   BB_INHERITED_SKILLS_ROOTS: string[];
+  BB_RESOURCE_METRICS_HOST_IDS: string[];
   BB_TELEMETRY_URL: string;
   BB_MARKETPLACE_URL: string;
   BB_SERVER_BIND_HOST: ServerBindHost;
@@ -140,6 +142,12 @@ export function loadServerConfig(
       homeDir: loader.context.homeDir,
       mode: loader.mode,
       repoRoot: args.repoRoot,
+    }),
+    BB_RESOURCE_METRICS_HOST_IDS: readEnvVarWithDefault({
+      context: loader.context,
+      defaultValue: [],
+      definition: BB_RESOURCE_METRICS_HOST_IDS_ENV,
+      env: loader.env,
     }),
     BB_INHERITED_SKILLS_ROOTS: readEnvVarWithDefault({
       context: loader.context,

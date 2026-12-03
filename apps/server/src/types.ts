@@ -37,6 +37,7 @@ export interface ServerRuntimeConfig {
   marketplaceUrl: string;
   serverPort: number;
   sharedSkillRoots: ProviderNativeSkillRoots;
+  resourceMetricsHostIds?: ReadonlySet<string>;
   appUrl?: string;
   devAppPort?: number;
   launchId?: string;

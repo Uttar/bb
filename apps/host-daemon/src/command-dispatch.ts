@@ -1,3 +1,4 @@
+import { ResourceMetrics } from "./resource-metrics.js";
 import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { withVcsProcessPriority } from "@bb/process-utils";
@@ -644,6 +645,8 @@ const commandHandlers: CommandHandlerMap = {
   },
 };
 
+const resourceMetrics = new ResourceMetrics();
+
 const onlineRpcHandlers: OnlineRpcHandlerMap = {
   "desktop.broker.prove": async (command, options) => {
     if (!options.desktopBrowserBroker)
@@ -653,6 +656,14 @@ const onlineRpcHandlers: OnlineRpcHandlerMap = {
   "environment.hook.run": runEnvironmentHook,
   "environment.hook.cancel": cancelEnvironmentHook,
   "environment.inspect_cleanup": inspectEnvironmentCleanup,
+  "environment.host_metrics": (command) =>
+    resourceMetrics.host(command.workspacePath),
+  "thread.runtime_metrics": (command, options) =>
+    resourceMetrics.thread(() =>
+      options.runtimeManager
+        .get(command.environmentId)
+        ?.runtime.getThreadProcessIdentity?.(command.threadId),
+    ),
   "desktop.browser.list_instances": forwardDesktopBrowserCommand,
   "desktop.browser.list_tabs": forwardDesktopBrowserCommand,
   "desktop.browser.create_tab": forwardDesktopBrowserCommand,

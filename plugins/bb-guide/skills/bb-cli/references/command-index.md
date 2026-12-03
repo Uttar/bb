@@ -178,6 +178,7 @@ It lists primary and selected-only models. Use `--selected-model <model-id>` to 
 - `bb thread new`
 - `bb thread fork`
 - `bb thread handoff`
+- `bb thread runtime-metrics`
 - `bb thread list`
 - `bb thread show`
 - `bb thread get`
@@ -255,6 +256,7 @@ It lists primary and selected-only models. Use `--selected-model <model-id>` to 
 - `bb environment delete`
 - `bb environment cleanup`
 - `bb environment show`
+- `bb environment host-metrics`
 - `bb environment repos`
 - `bb environment get`
 - `bb environment paths`

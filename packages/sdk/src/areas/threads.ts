@@ -1,3 +1,4 @@
+import { runtimeMetricsSchema, type RuntimeMetrics } from "@bb/server-contract";
 import type { OperationResponse } from "@bb/server-contract";
 import {
   type PromptInput,
@@ -656,6 +657,7 @@ export interface ThreadQueueArea {
 }
 
 export interface ThreadsArea {
+  experimental_runtimeMetrics(args: ThreadActionArgs): Promise<RuntimeMetrics>;
   archive(args: ThreadActionArgs): Promise<ThreadArchiveResult>;
   archiveAll(args: ThreadActionArgs): Promise<ThreadArchiveAllResult>;
   /** Experimental: see docs/api_to_audit.md. */
@@ -1718,6 +1720,15 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
           param: { id: input.threadId },
           json: retryJson(input),
         }),
+      );
+    },
+    async experimental_runtimeMetrics(input) {
+      return runtimeMetricsSchema.parse(
+        await transport.readJson(
+          transport.api.v1.threads[":id"]["runtime-metrics"].$get({
+            param: { id: input.threadId },
+          }),
+        ),
       );
     },
     async experimental_handoffVersion() {

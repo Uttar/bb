@@ -105,6 +105,16 @@ interface OnlineRpcResponseRoundTripCase {
 
 const ONLINE_RPC_RESPONSE_RESULT_FIXTURES: OnlineRpcResponseResultFixtures = {
   "environment.hook.run": {},
+  "environment.host_metrics": { status: "unavailable" },
+  "thread.runtime_metrics": {
+    status: "available",
+    coverage: "live-tree",
+    sampledAt: "2026-12-03T19:00:00.000Z",
+    windowMs: 200,
+    cpuTimeMs: 50,
+    rssBytes: 4096,
+    processCount: 2,
+  },
   "environment.hook.cancel": { status: "terminated" },
   "environment.inspect_cleanup": {
     supported: true,
@@ -1115,7 +1125,7 @@ describe("host-daemon command schemas", () => {
   });
 
   it("uses the current host-daemon protocol version", () => {
-    expect(HOST_DAEMON_PROTOCOL_VERSION).toBe(289);
+    expect(HOST_DAEMON_PROTOCOL_VERSION).toBe(290);
     expect(HOST_ARTIFACT_MAX_BYTES).toBe(256 * 1024 * 1024);
   });
 
@@ -1164,7 +1174,8 @@ describe("host-daemon command schemas", () => {
     expect(contract.isCompatibleHostDaemonProtocolVersion(286)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(287)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(288)).toBe(false);
-    expect(contract.isCompatibleHostDaemonProtocolVersion(289)).toBe(true);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(289)).toBe(false);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(290)).toBe(true);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(247)).toBe(false);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(248)).toBe(true);
   });

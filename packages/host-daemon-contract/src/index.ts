@@ -1,4 +1,5 @@
 export * from "./commands.js";
+export * from "./resource-metrics.js";
 export * from "./local-state.js";
 export * from "./local.js";
 export * from "./server-move.js";

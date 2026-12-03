@@ -249,3 +249,7 @@ and mise/asdf shims. If a command disappears or exits 127, the next launch
 refreshes discovery. A replaced Node executable is recovered when a compatible
 runtime is available; commands with possible side effects are not retried
 automatically.
+
+## Host resource metrics
+
+Run `bb environment host-metrics <id>` for a ready environment on an enrolled Linux machine. With `--json` the snapshot includes machine CPU utilization, available and total RAM, and capacity of the selected workspace volume. The server owner must allow the machine ID in the server startup setting `BB_RESOURCE_METRICS_HOST_IDS` and use a signed-in session. Disconnected machines and unsupported measurements return `{"status":"unavailable"}`. Samples are reused for up to 60 seconds.

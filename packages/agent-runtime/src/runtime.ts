@@ -2704,6 +2704,30 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
       });
     },
 
+    getThreadProcessIdentity(threadId) {
+      if (!threadIdentityRegistry.getProviderSession(threadId)) return null;
+      try {
+        const proc = requireProviderProcessForThread(threadId);
+        const owner = proc.identity.usageOwner;
+        if (
+          !owner ||
+          owner === "shared" ||
+          owner.threadId !== threadId ||
+          !proc.identity.threadIds.has(threadId) ||
+          proc.child.pid === undefined ||
+          proc.linuxStartTicks === null
+        )
+          return null;
+        return {
+          pid: proc.child.pid,
+          startTicks: proc.linuxStartTicks,
+          generation: owner.generation.signal,
+        };
+      } catch {
+        return null;
+      }
+    },
+
     getProviderSession(threadId) {
       return threadIdentityRegistry.getProviderSession(threadId);
     },

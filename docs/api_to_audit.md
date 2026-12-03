@@ -6594,3 +6594,12 @@ Before stabilization, verify Agent Lead recovery after a server restart
 between the commit and the receipt, the queued successor's behavior through a
 package rollback, and whether a separately authorized provider change belongs
 in a later version.
+
+## Owner resource metrics
+
+The public SDK methods `system.experimental_resourceMetricsVersion`,
+`environments.experimental_hostMetrics`, and `threads.experimental_runtimeMetrics`
+use the signed-in owner API. The CLI uses the same environment and thread
+methods. Stabilization requires confirmed Agent Lead integration and review of
+generation attribution, cache limits, and platform coverage. See
+[the metrics contract](agent-lead-resource-metrics.md).

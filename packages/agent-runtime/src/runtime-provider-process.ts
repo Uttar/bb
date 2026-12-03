@@ -1,4 +1,5 @@
 import type { ThreadEvent } from "@bb/domain";
+import { captureLinuxChildStart } from "./linux-process-identity.js";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -35,6 +36,7 @@ import { sliceUtf16Head } from "@bb/text-utils";
 export interface RuntimeProviderProcess extends ManagedProcess {
   adapter: BridgeProtocolAdapter;
   bridgeLaunchKey: string;
+  linuxStartTicks: string | null;
   expectedShutdownExpectations: number;
   exitFinalized: Promise<void>;
   identity: RuntimeProviderIdentityState;
@@ -519,6 +521,7 @@ export class RuntimeProviderProcessManager {
       exitFinalized,
       interactiveRequestScope: randomUUID(),
       identity: this.args.createProviderIdentityState(args.providerId),
+      linuxStartTicks: captureLinuxChildStart(child.pid),
       pending: new Map(),
       processKey: args.processKey,
       providerId: args.providerId,
@@ -615,6 +618,8 @@ export class RuntimeProviderProcessManager {
     };
 
     child.on("exit", (code, signal) => {
+      const owner = providerProcess.identity.usageOwner;
+      if (owner && owner !== "shared") owner.generation.abort();
       const status = {
         code: code ?? null,
         signal: signal ?? null,

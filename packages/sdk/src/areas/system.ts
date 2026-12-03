@@ -1,3 +1,7 @@
+import {
+  resourceMetricsVersionSchema,
+  type ResourceMetricsVersion,
+} from "@bb/server-contract";
 import { mobileAppDownloads } from "@bb/domain";
 import type {
   DesktopQuitStatus,
@@ -166,6 +170,7 @@ export interface SystemUiPreferencesArea {
 }
 
 export interface SystemArea {
+  experimental_resourceMetricsVersion(): Promise<ResourceMetricsVersion>;
   setMachineEnvironmentVariable(
     input: MachineEnvironmentSet,
   ): Promise<MachineEnvironmentList>;
@@ -297,6 +302,13 @@ export function createSystemArea(args: CreateSdkAreaArgs): SystemArea {
         transport.api.v1.settings["machine-environment"].$delete({
           json: input,
         }),
+      );
+    },
+    async experimental_resourceMetricsVersion() {
+      return resourceMetricsVersionSchema.parse(
+        await transport.readJson(
+          transport.api.v1.system["resource-metrics"].$get(),
+        ),
       );
     },
     async machineEnvironment() {

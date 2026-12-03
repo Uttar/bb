@@ -1,0 +1,27 @@
+# Agent Lead resource metrics
+
+The resource metrics candidate builds on BB `cc238ebce3` and includes the guarded PR merge, Tasks claim, quota and atomic assignment handoff contracts. The new server uses daemon protocol **290**. Discovery returns contract version **1** and the daemon protocol version. Discovery remains available independently of machine enrollment and reports support in the server build.
+
+| Owner API | Public SDK | CLI |
+| --- | --- | --- |
+| `GET /api/v1/system/resource-metrics` | `system.experimental_resourceMetricsVersion()` | |
+| `GET /api/v1/environments/:id/host-metrics` | `environments.experimental_hostMetrics({ environmentId })` | `bb environment host-metrics <id> --json` |
+| `GET /api/v1/threads/:id/runtime-metrics` | `threads.experimental_runtimeMetrics({ threadId })` | `bb thread runtime-metrics <thread-id> --json` |
+
+Use an authenticated owner session for all three routes. Configure `BB_RESOURCE_METRICS_HOST_IDS` on the server with the comma-separated IDs of the enrolled machines whose owners have allowed measurement. The default is empty. The host route resolves one ready environment in a live project and sends only the server-resolved workspace path to its daemon. The runtime route resolves one visible, unarchived thread in a live project and its assigned environment. Plugin backend credentials, machine credentials and open remote sessions cannot read metrics. A plugin interface may use the owner session on the client through the regular BB API. Honor HTTP 403 and 404 for authorization and visibility failures.
+
+For an isolated browser session, target the scratch server with `BB_SERVER_URL` and its matching `BB_DATA_DIR`. Run `bb access pair --url <isolated-origin>`, open the printed pairing link in a separate browser profile, and check `GET /api/v1/access/session` for `authenticated: true`, `via: "credential"`, and a credential ID. The Agent Lead panel's `useSdk()` keeps the same-origin browser transport for these reads.
+
+Measurements return `{"status":"unavailable"}` or `{"status":"available", ...}`. Available samples include `sampledAt` in UTC and `windowMs`. Host fields are `cpuPercent` as a percentage of total machine capacity, `memoryAvailableBytes`, `memoryTotalBytes`, `volumeAvailableBytes` and `volumeTotalBytes`. Runtime fields are `cpuTimeMs`, `rssBytes`, `processCount` and `coverage:"live-tree"`. The RSS sum may count shared pages more than once. Live-tree coverage describes processes observed at both ends of a short window. It omits reparented and short-lived work and cannot provide whole-turn accounting.
+
+The daemon samples Linux only. One host aggregate is shared across environments. Volume results are cached by the selected workspace path so the result preserves the filesystem's path-specific capacity. A thread sample requires the currently registered provider process, a generation exclusively attributed to the requested thread, and matching OS start identity. A shared bridge, process change during the window, missing OS counters, or a tree exceeding 64 processes or 128 tasks yields `unavailable`. Cache entries last up to 60 seconds in memory. Detaching a generation or exiting its bridge invalidates its entry. Four measurements can be in flight per daemon and at most 32 new measurements can start per minute. CPU reads use two samples with an asynchronous wait. The daemon reads the target filesystem and verified process tree on demand. An unavailable or incompatible daemon returns `unavailable` without waking the machine.
+
+The design follows the distinction between `host.health` and `agent.usage` in the selected Fleet reference. BB reads a verified runtime tree when requested. [Fleet host sampling](https://github.com/kirmalyshev/agent-fleet/blob/e83b7eaaac5f1a2168c2686c103c8ac5c8096b15/src/host.rs#L1530) · [Fleet process scan](https://github.com/kirmalyshev/agent-fleet/blob/e83b7eaaac5f1a2168c2686c103c8ac5c8096b15/src/scan.rs#L45)
+
+## Isolated release and rollback
+
+1. Build the matching server, CLI and daemon with `pnpm exec turbo run build --filter=bb-app`. Package with `npm pack ./packages/bb-app --pack-destination <artifact-dir>`. Record the commit, archive checksum and daemon protocol.
+2. Run the previously verified 287 package on a scratch data directory and two unused loopback ports. Record the machine enrollment. Stop that scratch stack and take a consistent snapshot of its data directory.
+3. Start the new archive on the same scratch installation. Require daemon 290, preserved machine enrollment, discovery v1, and each guarded legacy RPC schema. Set the allowlist for the enrolled test machine, verify the host and runtime routes, and exercise an off-list request. Use a test provider for runtime probes.
+4. Stop the 290 scratch pair, retain its state for diagnostic evidence, restore the 287 snapshot, and start the matching 287 server and daemon. Verify enrollment and the previous API schemas. An older server has no metrics route. Pointing 287 at state written by the newer handoff candidate is outside this rollback procedure.
+5. For a separately coordinated live deployment, quiesce writes and retain the actual 287 launcher, daemon and consistent data snapshot before switching. Reconcile any handoff receipts or queued turns accepted after switch-over before restoring that snapshot. See the [handoff rollback procedure](agent-lead-assignment-handoff.md#isolated-candidate-and-rollback).

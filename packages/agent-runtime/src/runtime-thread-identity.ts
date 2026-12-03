@@ -4,6 +4,8 @@ import type { AgentRuntimeProviderSession } from "./types.js";
 export interface RuntimeProviderIdentityState {
   providerId: string;
   threadIds: Set<string>;
+  usageOwner:
+    { threadId: string; generation: AbortController } | "shared" | null;
 }
 
 interface CreateRuntimeProviderIdentityStateArgs {
@@ -54,12 +56,29 @@ export class RuntimeThreadIdentityRegistry {
     return {
       providerId: args.providerId,
       threadIds: new Set(),
+      usageOwner: null,
     };
   }
 
   registerThreadProvider(args: RegisterThreadProviderArgs): void {
     this.threadToProvider.set(args.threadId, args.providerId);
-    args.providerState.threadIds.add(args.threadId);
+    const state = args.providerState;
+    const owner = state.usageOwner;
+    if (
+      owner === null ||
+      (owner !== "shared" &&
+        owner.threadId === args.threadId &&
+        !state.threadIds.has(args.threadId))
+    ) {
+      state.usageOwner = {
+        threadId: args.threadId,
+        generation: new AbortController(),
+      };
+    } else if (owner !== "shared" && owner.threadId !== args.threadId) {
+      owner.generation.abort();
+      state.usageOwner = "shared";
+    }
+    state.threadIds.add(args.threadId);
   }
 
   resolveProviderForThread(threadId: string): string {
@@ -181,6 +200,9 @@ export class RuntimeThreadIdentityRegistry {
   }
 
   forgetThread(args: ForgetThreadArgs): void {
+    const owner = args.providerState.usageOwner;
+    if (owner && owner !== "shared" && owner.threadId === args.threadId)
+      owner.generation.abort();
     args.providerState.threadIds.delete(args.threadId);
     this.clearThread(args.threadId);
   }

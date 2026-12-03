@@ -10,3 +10,5 @@ export type {
   ReapedIdleProviderSession,
 } from "./types.js";
 export type { RuntimeOpenBackgroundWork } from "./runtime-background-work-state.js";
+
+export { parseLinuxProcessIdentity } from "./linux-process-identity.js";

@@ -1,3 +1,4 @@
+import { hostMetricsSchema, type HostMetrics } from "@bb/server-contract";
 import {
   operationResponseSchema,
   type OperationResponse,
@@ -129,6 +130,7 @@ export interface EnvironmentListProvidersArgs {
 export type EnvironmentListProvidersResult = SystemEnvironmentProvider[];
 
 export interface EnvironmentsArea {
+  experimental_hostMetrics(args: EnvironmentGetArgs): Promise<HostMetrics>;
   /** Create an environment before any thread exists; setup runs as for a thread. Experimental: see docs/api_to_audit.md. */
   experimental_create(
     args: EnvironmentCreateArgs,
@@ -290,6 +292,16 @@ export function createEnvironmentsArea(
         ),
       );
       return environmentSchema.parse(body);
+    },
+    async experimental_hostMetrics(input) {
+      return hostMetricsSchema.parse(
+        await transport.readJson(
+          transport.api.v1.environments[":id"]["host-metrics"].$get(
+            { param: { id: input.environmentId } },
+            ...signalRequestArgs(input.signal),
+          ),
+        ),
+      );
     },
     async experimental_repos(input) {
       const body = await transport.readJson(

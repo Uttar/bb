@@ -37,6 +37,12 @@ import {
 } from "@bb/domain";
 import { z } from "zod";
 import {
+  hostMetricsCommandSchema,
+  hostMetricsSchema,
+  runtimeMetricsCommandSchema,
+  runtimeMetricsSchema,
+} from "./resource-metrics.js";
+import {
   pathsExistRequestSchema,
   pathsExistResponseSchema,
   pickFolderResponseSchema,
@@ -2011,6 +2017,24 @@ export const hostDaemonCommandRegistry = {
     flushEventsBeforeResult: false,
     envLane: null,
   }),
+  "environment.host_metrics": defineHostDaemonCommandDescriptor({
+    type: "environment.host_metrics",
+    schema: hostMetricsCommandSchema,
+    resultSchema: hostMetricsSchema,
+    transport: "onlineRpc",
+    retryable: false,
+    flushEventsBeforeResult: false,
+    envLane: null,
+  }),
+  "thread.runtime_metrics": defineHostDaemonCommandDescriptor({
+    type: "thread.runtime_metrics",
+    schema: runtimeMetricsCommandSchema,
+    resultSchema: runtimeMetricsSchema,
+    transport: "onlineRpc",
+    retryable: false,
+    flushEventsBeforeResult: false,
+    envLane: null,
+  }),
   "provider.usage": defineHostDaemonCommandDescriptor({
     type: "provider.usage",
     schema: providerUsageCommandSchema,
@@ -2122,8 +2146,7 @@ export type HostDaemonSettledCommandType =
 export type HostDaemonOnlineRpcCommandType =
   HostDaemonCommandTypeForTransport<"onlineRpc">;
 export type HostDaemonRpcCommandType =
-  | HostDaemonSettledCommandType
-  | HostDaemonOnlineRpcCommandType;
+  HostDaemonSettledCommandType | HostDaemonOnlineRpcCommandType;
 
 export type HostDaemonCommand = z.infer<
   HostDaemonSchemaForTransport<"settled">
@@ -2134,8 +2157,7 @@ export type HostDaemonOnlineRpcCommand = z.infer<
 export type HostDaemonRetryableOnlineRpcCommand =
   z.infer<HostDaemonRetryableOnlineRpcCommandSchema>;
 export type HostDaemonRpcCommand =
-  | HostDaemonCommand
-  | HostDaemonOnlineRpcCommand;
+  HostDaemonCommand | HostDaemonOnlineRpcCommand;
 
 function hostDaemonCommandDescriptorsForTransport<
   const Transport extends HostDaemonCommandTransport,

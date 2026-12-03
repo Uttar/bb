@@ -351,6 +351,20 @@ export const BB_CLI_DIR_ENV = defineEnvVar<string | undefined>({
   parse: parseOptionalTrimmedStringEnvValue,
 });
 
+export const BB_RESOURCE_METRICS_HOST_IDS_ENV = defineEnvVar<string[]>({
+  description:
+    "Comma-separated BB machine IDs whose owner may read resource metrics",
+  name: "BB_RESOURCE_METRICS_HOST_IDS",
+  parse: ({ value }) => [
+    ...new Set(
+      value
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
+  ],
+});
+
 export const BB_INHERITED_SKILLS_ROOTS_ENV = defineEnvVar<string[]>({
   description:
     "Development-only path list of lower-priority inherited bb skill roots",

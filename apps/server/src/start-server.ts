@@ -222,6 +222,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     performanceDiagnosticsAvailable: serverConfig.BB_PERF_DIAGNOSTICS,
     serverPort: serverConfig.BB_SERVER_PORT,
     sharedSkillRoots: { user: [], project: [] },
+    resourceMetricsHostIds: new Set(serverConfig.BB_RESOURCE_METRICS_HOST_IDS),
   };
 
   const providerRegistry = createProviderRegistryService({

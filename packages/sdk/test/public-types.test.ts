@@ -236,6 +236,7 @@ type ExpectedBbSdkKey =
 type ExpectedRealtimeKey = "subscribe";
 
 type ExpectedEnvironmentsKey =
+  | "experimental_hostMetrics"
   | "experimental_cleanup"
   | "experimental_create"
   | "experimental_repos"
@@ -365,6 +366,7 @@ type ExpectedProvidersKey = "catalog" | "list" | "models" | "setEnabled";
 type ExpectedStatusKey = "get";
 
 type ExpectedSystemKey =
+  | "experimental_resourceMetricsVersion"
   | "quitStatus"
   | "acknowledgeAppUpdate"
   | "mobileAppDownloads"
@@ -407,6 +409,7 @@ type ExpectedThemeKey = "catalog" | "get" | "resolve" | "set";
 type ExpectedThreadSectionsKey = "create" | "delete" | "list" | "update";
 
 type ExpectedThreadsKey =
+  | "experimental_runtimeMetrics"
   | "experimental_handoff"
   | "experimental_handoffVersion"
   | "experimental_listAncestors"

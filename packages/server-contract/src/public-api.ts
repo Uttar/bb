@@ -1,3 +1,5 @@
+import type { HostMetrics, RuntimeMetrics } from "@bb/host-daemon-contract";
+import type { ResourceMetricsVersion } from "./api/resource-metrics.js";
 import {
   machineEnvironmentSetSchema,
   machineEnvironmentDeleteSchema,
@@ -1335,6 +1337,12 @@ export const publicApiRoutes = {
   },
 
   environments: {
+    hostMetrics: defineRoute({
+      path: "/environments/:id/host-metrics",
+      method: "get",
+      request: noRequest<PathId>(),
+      response: jsonResponse<HostMetrics>(),
+    }),
     cleanup: defineRoute({
       path: "/environments/:id/cleanup",
       method: "post",
@@ -1480,6 +1488,12 @@ export const publicApiRoutes = {
   },
 
   threads: {
+    runtimeMetrics: defineRoute({
+      path: "/threads/:id/runtime-metrics",
+      method: "get",
+      request: noRequest<PathId>(),
+      response: jsonResponse<RuntimeMetrics>(),
+    }),
     list: defineRoute({
       path: "/threads",
       method: "get",
@@ -2126,6 +2140,12 @@ export const publicApiRoutes = {
   },
 
   system: {
+    resourceMetricsVersion: defineRoute({
+      path: "/system/resource-metrics",
+      method: "get",
+      request: noRequest(),
+      response: jsonResponse<ResourceMetricsVersion>(),
+    }),
     setMachineEnvironmentVariable: defineRoute({
       path: "/settings/machine-environment",
       method: "post",

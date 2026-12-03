@@ -395,6 +395,11 @@ export interface AgentRuntime {
     args: WaitForActiveTurnArgs,
   ): Promise<string | null>;
 
+  getThreadProcessIdentity?(threadId: string): {
+    pid: number;
+    startTicks: string;
+    generation: AbortSignal;
+  } | null;
   getProviderSession(threadId: string): AgentRuntimeProviderSession | null;
 
   reapIdleProviderSessions(

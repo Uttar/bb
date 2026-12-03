@@ -194,6 +194,45 @@ export function registerEnvironmentCommands(
     .description("Inspect and operate on first-class environments");
 
   environment
+    .command("host-metrics <id>")
+    .description("Read machine and workspace volume resource metrics")
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (id: string, opts: { json?: boolean }) => {
+        const result = await createCliBbSdk(
+          getUrl(),
+        ).environments.experimental_hostMetrics({ environmentId: id });
+        if (outputJson(opts, result)) return;
+        if (result.status === "unavailable") {
+          console.log("Metrics unavailable");
+          return;
+        }
+        console.log("Sampled at", result.sampledAt);
+        console.log(
+          "CPU",
+          result.cpuPercent.toFixed(1) +
+            "% over " +
+            Math.round(result.windowMs) +
+            " ms",
+        );
+        console.log(
+          "RAM available",
+          result.memoryAvailableBytes,
+          "/",
+          result.memoryTotalBytes,
+          "bytes",
+        );
+        console.log(
+          "Volume available",
+          result.volumeAvailableBytes,
+          "/",
+          result.volumeTotalBytes,
+          "bytes",
+        );
+      }),
+    );
+
+  environment
     .command("cleanup <id>")
     .description("Clean up an unused provider-managed environment")
     .option(
