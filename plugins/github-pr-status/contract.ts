@@ -64,6 +64,10 @@ export type GitHubPullRequestMergeStateStatus = z.infer<
 
 const mergeableSchema = z.enum(["CONFLICTING", "MERGEABLE", "UNKNOWN"]);
 export type GitHubPullRequestMergeable = z.infer<typeof mergeableSchema>;
+export const headShaSchema = z
+  .string()
+  .regex(/^[0-9a-f]{40}$/i)
+  .toLowerCase();
 
 export const gitHubPullRequestViewSchema = z
   .object({
@@ -171,6 +175,7 @@ export const pullRequestSchema = z
     url: z.string().url(),
     baseRefName: z.string(),
     headRefName: z.string(),
+    headSha: headShaSchema.optional(),
     updatedAt: z.string().datetime(),
     autoMerge: z.boolean(),
     inMergeQueue: z.boolean().nullable(),
@@ -247,6 +252,26 @@ export const githubPrStatusRpcContract = defineRpcContract({
       .strict(),
     output: actionOutputSchema,
   },
+  "github-pr-status.v1.mergeMatchingHead": {
+    experimental_description:
+      "Directly merge the environment's open pull request only if GitHub still sees the expected head SHA.",
+    input: environmentActionInputSchema
+      .extend({
+        method: pullRequestMergeMethodSchema,
+        expectedHeadSha: headShaSchema,
+      })
+      .strict(),
+    output: z.discriminatedUnion("ok", [
+      z.strictObject({ ok: z.literal(true), message: z.string() }),
+      z.strictObject({
+        ok: z.literal(false),
+        error: z.strictObject({
+          code: z.literal("head_changed"),
+          message: z.string(),
+        }),
+      }),
+    ]),
+  },
 });
 
 const hostPullRequestActionSchema = z.discriminatedUnion("operation", [
@@ -258,6 +283,11 @@ const hostPullRequestActionSchema = z.discriminatedUnion("operation", [
       method: pullRequestMergeMethodSchema,
     })
     .strict(),
+  z.strictObject({
+    operation: z.literal("mergeMatchingHead"),
+    method: pullRequestMergeMethodSchema,
+    expectedHeadSha: headShaSchema,
+  }),
 ]);
 export type HostPullRequestAction = z.infer<typeof hostPullRequestActionSchema>;
 
@@ -277,8 +307,15 @@ export type HostPullRequestLookup = z.infer<typeof hostPullRequestLookupSchema>;
 
 const hostPullRequestActionResultSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true) }).strict(),
-  z.object({ ok: z.literal(false), message: z.string().min(1) }).strict(),
+  z.strictObject({
+    ok: z.literal(false),
+    message: z.string().min(1),
+    code: z.literal("head_changed").optional(),
+  }),
 ]);
+export type HostPullRequestActionResult = z.infer<
+  typeof hostPullRequestActionResultSchema
+>;
 
 const hostRefsSchema = z
   .object({ oid: z.string().nullable(), branchName: z.string().nullable() })

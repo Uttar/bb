@@ -1,14 +1,15 @@
-import type {
-  GitHubPullRequestCheck,
-  GitHubPullRequestView,
-  PullRequest,
-  PullRequestAttentionState,
-  PullRequestChecks,
-  PullRequestChecksState,
-  PullRequestMergeability,
-  PullRequestMergeabilityState,
-  PullRequestReview,
-  PullRequestReviewState,
+import {
+  headShaSchema,
+  type GitHubPullRequestCheck,
+  type GitHubPullRequestView,
+  type PullRequest,
+  type PullRequestAttentionState,
+  type PullRequestChecks,
+  type PullRequestChecksState,
+  type PullRequestMergeability,
+  type PullRequestMergeabilityState,
+  type PullRequestReview,
+  type PullRequestReviewState,
 } from "./contract.js";
 
 function isSameOrLaterCheck(
@@ -183,6 +184,7 @@ export function assemblePullRequest(raw: GitHubPullRequestView): PullRequest {
   const checks = assembleChecks(raw.checks);
   const review = assembleReview(raw);
   const mergeability = assembleMergeability(raw);
+  const headSha = headShaSchema.safeParse(raw.headRefOid);
   return {
     number: raw.number,
     title: raw.title,
@@ -190,6 +192,7 @@ export function assemblePullRequest(raw: GitHubPullRequestView): PullRequest {
     state,
     baseRefName: raw.baseRefName,
     headRefName: raw.headRefName,
+    ...(headSha.success ? { headSha: headSha.data } : {}),
     updatedAt: raw.updatedAt,
     autoMerge: raw.autoMerge,
     inMergeQueue: raw.inMergeQueue,

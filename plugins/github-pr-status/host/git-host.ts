@@ -20,6 +20,7 @@ import {
   type GitHubPullRequestReviewDecision,
   type GitHubPullRequestView,
   type HostPullRequestAction,
+  type HostPullRequestActionResult,
   type HostPullRequestLookup,
 } from "../contract.js";
 
@@ -324,7 +325,7 @@ function getMergeMethodFlag(
 function buildPullRequestActionArgs(
   action: HostPullRequestAction,
   url: string,
-): string[] {
+): string[] | null {
   switch (action.operation) {
     case "ready":
       return ["pr", "ready", url];
@@ -332,6 +333,28 @@ function buildPullRequestActionArgs(
       return ["pr", "ready", url, "--undo"];
     case "merge":
       return ["pr", "merge", url, getMergeMethodFlag(action.method)];
+    case "mergeMatchingHead": {
+      const target = new URL(url);
+      const path = /^\/([\w.-]+)\/([\w.-]+)\/pull\/([1-9]\d*)$/.exec(
+        target.pathname,
+      );
+      if (target.protocol !== "https:" || !path) return null;
+      const [, owner, repo, number] = path;
+      return [
+        "api",
+        "--hostname",
+        target.hostname,
+        "--method",
+        "PUT",
+        `repos/${owner}/${repo}/pulls/${number}/merge`,
+        "-f",
+        `sha=${action.expectedHeadSha}`,
+        "-f",
+        `merge_method=${action.method}`,
+        "--jq",
+        ".merged",
+      ];
+    }
   }
 }
 
@@ -865,16 +888,35 @@ export async function getPullRequestForCurrentBranch(
 
 export async function runPullRequestAction(
   args: RunPullRequestActionArgs,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<HostPullRequestActionResult> {
   const ghArgs = buildPullRequestActionArgs(args.action, args.url);
+  if (ghArgs === null)
+    return { ok: false, message: "Invalid GitHub pull request URL" };
   try {
-    await runGh(ghArgs, {
+    const { stdout } = await runGh(ghArgs, {
       priority: "interactive",
       cwd: args.cwd,
       timeoutMs: GH_PR_ACTION_TIMEOUT_MS,
       maxBuffer: GH_PR_ACTION_MAX_BUFFER_BYTES,
     });
+    if (
+      args.action.operation === "mergeMatchingHead" &&
+      stdout.trim() !== "true"
+    ) {
+      return { ok: false, message: "GitHub did not confirm the merge" };
+    }
   } catch (error) {
+    if (
+      args.action.operation === "mergeMatchingHead" &&
+      error instanceof GhCommandError &&
+      /\(HTTP 409\)(?:\s|$)/.test(error.stderr)
+    ) {
+      return {
+        ok: false,
+        code: "head_changed",
+        message: "Pull request head changed",
+      };
+    }
     return { ok: false, message: describeGhActionFailure(ghArgs, error) };
   }
   return { ok: true };

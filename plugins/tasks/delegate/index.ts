@@ -1,5 +1,6 @@
 import {
   experimental_BbHttpError,
+  experimental_PluginRpcRefusal,
   type BbPluginApi,
   type PluginRpcHandlers,
 } from "@get-bb/plugin-sdk";
@@ -25,7 +26,7 @@ import {
   presetServiceTierSchema,
 } from "../shared/contract";
 import { truncateToWidth } from "../shared/text-measure";
-import { delegationRpcContract } from "./contract";
+import { delegationRpcContract, taskClaimRpcContract } from "./contract";
 
 const MAX_DELEGATED_THREAD_TITLE_WIDTH = 120;
 const SYSTEM_AUTHOR_NAME = "Tasks";
@@ -281,6 +282,133 @@ function taskThreadLiveStatus(thread: SdkThread): TaskThreadLiveStatus {
   }
 }
 
+function attachTaskThread(
+  store: TasksStore,
+  task: Task,
+  thread: SdkThread,
+): void {
+  const title = truncateToWidth(
+    thread.title ?? thread.titleFallback ?? delegatedThreadTitle(task),
+    MAX_DELEGATED_THREAD_TITLE_WIDTH,
+  );
+  store.upsertTaskThread({
+    taskId: task.id,
+    threadId: thread.id,
+    presetName: MANUAL_PRESET_NAME,
+    title,
+    liveStatus: taskThreadLiveStatus(thread),
+  });
+}
+
+function claimFailure(
+  code: "claim_conflict" | "project_mismatch",
+  message: string,
+) {
+  return { ok: false as const, error: { code, message } };
+}
+
+function claimHandlers(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+): PluginRpcHandlers<typeof taskClaimRpcContract> {
+  return {
+    async "tasks.v1.claim"(input) {
+      let thread: SdkThread;
+      try {
+        thread = await bb.sdk.threads.get({ threadId: input.threadId });
+        if (thread.projectId !== input.projectId) {
+          return claimFailure(
+            "project_mismatch",
+            "Thread belongs to a different BB project",
+          );
+        }
+        await bb.sdk.projects.get({ projectId: input.projectId });
+      } catch (error) {
+        if (error instanceof experimental_BbHttpError) {
+          if (error.status === 404) {
+            throw new experimental_PluginRpcRefusal({
+              code: "not_found",
+              message: "Thread or BB project not found",
+            });
+          }
+          if (error.status === 403 || error.status === 401) {
+            throw new experimental_PluginRpcRefusal({
+              code: "forbidden",
+              message: "Thread or BB project is inaccessible",
+            });
+          }
+        }
+        throw error;
+      }
+      if (thread.deletedAt !== null || thread.archivedAt !== null) {
+        return claimFailure(
+          "claim_conflict",
+          "Thread is no longer available for assignment",
+        );
+      }
+
+      const { result, changedTask } = store.transaction(() => {
+        const task = store.tasks.getTask(input.taskId);
+        if (!task) {
+          throw new experimental_PluginRpcRefusal({
+            code: "not_found",
+            message: "Task not found",
+          });
+        }
+        const project = requireProject(store.tasks, task.projectId);
+        if (project.linkedBbProjectId !== input.projectId) {
+          return {
+            result: claimFailure(
+              "project_mismatch",
+              "Task is not linked to this BB project",
+            ),
+            changedTask: null,
+          };
+        }
+        if (
+          store.tasks.hasOtherTaskThread(task.id, thread.id) ||
+          (task.status !== "todo" &&
+            task.status !== "backlog" &&
+            task.status !== "in_progress")
+        ) {
+          return {
+            result: claimFailure(
+              "claim_conflict",
+              "Task is already assigned or is not claimable",
+            ),
+            changedTask: null,
+          };
+        }
+        const result = { ok: true as const, ...input };
+        const attached = store.tasks.getTaskThreadByThreadId(
+          task.id,
+          thread.id,
+        );
+        if (task.status === "in_progress") {
+          return {
+            result: attached
+              ? result
+              : claimFailure("claim_conflict", "Task is already in progress"),
+            changedTask: null,
+          };
+        }
+        if (!attached) attachTaskThread(store.tasks, task, thread);
+        return {
+          result,
+          changedTask: store.tasks.updateTask(task.id, {
+            status: "in_progress",
+          }),
+        };
+      });
+      if (changedTask) {
+        invalidateThreads(bb, changedTask.id);
+        invalidateTaskChanged(bb, changedTask);
+      }
+      return result;
+    },
+  };
+}
+
 export function handlers(
   bb: BbPluginApi,
   store: TasksApiStore,
@@ -364,18 +492,7 @@ export function handlers(
     async taskThreadsAttach(input) {
       const task = requireTask(store.tasks, input.taskId);
       const thread = await bb.sdk.threads.get({ threadId: input.threadId });
-      const title = truncateToWidth(
-        thread.title ?? thread.titleFallback ?? delegatedThreadTitle(task),
-        MAX_DELEGATED_THREAD_TITLE_WIDTH,
-      );
-
-      store.tasks.upsertTaskThread({
-        taskId: task.id,
-        threadId: thread.id,
-        presetName: MANUAL_PRESET_NAME,
-        title,
-        liveStatus: taskThreadLiveStatus(thread),
-      });
+      attachTaskThread(store.tasks, task, thread);
 
       invalidateThreads(bb, task.id);
       invalidateTaskChanged(bb, task);
@@ -407,4 +524,7 @@ export function registerDelegation(
   store: TasksApiStore,
 ): void {
   bb.rpc.register(delegationRpcContract, handlers(bb, store));
+  bb.rpc.register(taskClaimRpcContract, claimHandlers(bb, store), {
+    experimental_discoverable: true,
+  });
 }

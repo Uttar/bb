@@ -66,6 +66,21 @@ function refuse(message: string): never {
   throw new experimental_PluginRpcRefusal({ code: "conflict", message });
 }
 
+class PullRequestHeadChanged extends Error {
+  constructor() {
+    super("Pull request head changed");
+  }
+}
+
+function assertMergeable(pullRequest: PullRequest): void {
+  if (
+    pullRequest.state !== "open" ||
+    pullRequest.mergeability.state !== "mergeable"
+  ) {
+    refuse("Pull request is not currently mergeable");
+  }
+}
+
 async function runCliAction(
   action: () => Promise<{ message: string }>,
   json: boolean,
@@ -529,7 +544,10 @@ export default function githubPrStatusPlugin(bb: BbPluginApi): void {
         { path: target.path, url: target.pullRequest.url, action },
         { hostId: target.environment.hostId, timeoutMs: 90_000 },
       );
-      if (!result.ok) refuse(result.message);
+      if (!result.ok) {
+        if (result.code === "head_changed") throw new PullRequestHeadChanged();
+        refuse(result.message);
+      }
     } finally {
       store.refresh(environmentId);
     }
@@ -556,14 +574,7 @@ export default function githubPrStatusPlugin(bb: BbPluginApi): void {
     await runAction(
       environmentId,
       { operation: "merge", method },
-      (pullRequest) => {
-        if (
-          pullRequest.state !== "open" ||
-          pullRequest.mergeability.state !== "mergeable"
-        ) {
-          refuse("Pull request is not currently mergeable");
-        }
-      },
+      assertMergeable,
     );
     return { message: "Pull request merge started" };
   }
@@ -587,6 +598,32 @@ export default function githubPrStatusPlugin(bb: BbPluginApi): void {
       markReady: ({ environmentId }) => markReady(environmentId),
       markDraft: ({ environmentId }) => markDraft(environmentId),
       merge: ({ environmentId, method }) => merge(environmentId, method),
+      async "github-pr-status.v1.mergeMatchingHead"({
+        environmentId,
+        method,
+        expectedHeadSha,
+      }) {
+        try {
+          await runAction(
+            environmentId,
+            { operation: "mergeMatchingHead", method, expectedHeadSha },
+            (pullRequest) => {
+              assertMergeable(pullRequest);
+              if (!pullRequest.headSha)
+                refuse("GitHub did not report the pull request head");
+              if (pullRequest.headSha !== expectedHeadSha)
+                throw new PullRequestHeadChanged();
+            },
+          );
+          return { ok: true as const, message: "Pull request merged" };
+        } catch (error) {
+          if (!(error instanceof PullRequestHeadChanged)) throw error;
+          return {
+            ok: false as const,
+            error: { code: "head_changed" as const, message: error.message },
+          };
+        }
+      },
     },
     {
       experimental_discoverable: true,

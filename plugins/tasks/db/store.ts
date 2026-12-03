@@ -1748,6 +1748,16 @@ export function createTasksStore(db: PluginDatabase) {
       .map(taskThreadFromRow);
   }
 
+  function hasOtherTaskThread(taskId: string, threadId: string): boolean {
+    return (
+      db
+        .prepare<[string, string]>(
+          "SELECT 1 FROM task_threads WHERE task_id = ? AND thread_id <> ? LIMIT 1",
+        )
+        .get(taskId, threadId) !== undefined
+    );
+  }
+
   function listTaskCardMeta(projectId: string | null): TaskCardMeta[] {
     const projectClause =
       projectId === null ? "" : "AND t.project_id = @projectId";
@@ -1988,6 +1998,7 @@ export function createTasksStore(db: PluginDatabase) {
     getTaskThreadByThreadId,
     listTaskThreadsByThreadId,
     listTaskThreads,
+    hasOtherTaskThread,
     listTaskCardMeta,
     updateTaskThreadStatus,
     deleteTaskThread,

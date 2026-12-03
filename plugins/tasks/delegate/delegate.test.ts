@@ -39,6 +39,79 @@ function createTestPreset(
 }
 
 describe("task delegation", () => {
+  it("atomically claims a task for only one thread in its linked BB project", async () => {
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "tasks",
+      sdk: {
+        projects: { get: async ({ projectId }) => ({ id: projectId }) },
+        threads: {
+          async get({ threadId }) {
+            if (threadId === "thr_inaccessible") {
+              throw new experimental_BbHttpError({
+                status: 403,
+                code: "forbidden",
+                message: "Access denied",
+                body: null,
+              });
+            }
+            return makeThreadResponse({ id: threadId, projectId: "proj_bb" });
+          },
+        },
+      },
+    });
+    const store = createStore(bb);
+    const project = store.tasks.createProject({
+      name: "Tasks plugin",
+      prefix: "TASK",
+      color: "blue",
+      linkedBbProjectId: "proj_bb",
+    });
+    const task = store.tasks.createTask({
+      projectId: project.id,
+      title: "Claim me",
+      status: "todo",
+    });
+    registerDelegation(bb, store);
+    const claim = (threadId: string, projectId = "proj_bb") =>
+      harness.callRpc("tasks.v1.claim", {
+        taskId: task.id,
+        threadId,
+        projectId,
+      });
+
+    await expect(claim("thr_other", "proj_other")).resolves.toMatchObject({
+      ok: false,
+      error: { code: "project_mismatch" },
+    });
+    await expect(claim("thr_inaccessible")).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    expect(store.tasks.listTaskThreads(task.id)).toEqual([]);
+    expect(store.tasks.getTask(task.id)?.status).toBe("todo");
+    const results = await Promise.all([claim("thr_one"), claim("thr_two")]);
+    expect(results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ok: true }),
+        expect.objectContaining({
+          ok: false,
+          error: expect.objectContaining({ code: "claim_conflict" }),
+        }),
+      ]),
+    );
+    const threads = store.tasks.listTaskThreads(task.id);
+    expect(threads).toHaveLength(1);
+    expect(store.tasks.getTask(task.id)?.status).toBe("in_progress");
+    const winner = threads[0]!.threadId;
+    await expect(claim(winner)).resolves.toEqual({
+      ok: true,
+      taskId: task.id,
+      threadId: winner,
+      projectId: "proj_bb",
+    });
+    expect(store.tasks.listTaskThreads(task.id)).toEqual(threads);
+    await harness.dispose();
+  });
+
   it("spawns from a preset, attaches the thread, advances status, comments, and invalidates", async () => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",

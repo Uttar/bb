@@ -51,4 +51,24 @@ experimental_useRpcKeyedQuery({
 ```
 
 `bb plugin rpc inspect bb--github-pr-status` prints the input and output schemas
-for `pullRequests`, `markReady`, `markDraft` and `merge`.
+for `pullRequests`, `markReady`, `markDraft`, `merge` and
+`github-pr-status.v1.mergeMatchingHead`.
+
+Automation can check for `github-pr-status.v1.mergeMatchingHead` through
+`bb plugin rpc list --method github-pr-status.v1.mergeMatchingHead` or
+`bb.sdk.plugins.experimental_discoverRpc({ method })`. Read the PR via
+`pullRequests` and use its `headSha`. Refresh the row if the field is absent.
+Call the method with `{ environmentId, method, expectedHeadSha }`, where
+`expectedHeadSha` is the full 40-digit GitHub commit SHA and `method` is
+`merge`, `squash`, or `rebase`.
+
+```sh
+bb plugin rpc call bb--github-pr-status github-pr-status.v1.mergeMatchingHead --input-file <json-path> --json
+```
+
+The result is `{ ok: true, message }` after GitHub confirms the merge.
+`{ ok: false, error: { code: "head_changed", message } }` means the checked
+head is stale. Review the new head before retrying. Other readiness and GitHub
+refusals use the standard RPC error. GitHub enforces repository rules and the
+machine's usual permissions, including refusal when the branch requires a merge
+queue.

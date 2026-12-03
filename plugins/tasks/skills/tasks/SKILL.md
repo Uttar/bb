@@ -130,6 +130,29 @@ each renders its own card.
   missing required value is reported in one error. A failing command run with
   `--json` prints `{"ok":false,"error":{"code","message","hint"?}}` on stdout.
 
+## Claim a task through RPC
+
+`tasks.v1.claim` takes `{ taskId, threadId, projectId }`. Use the task's
+record ID, the existing worker thread ID, and the BB project ID (`proj_...`).
+The tracker project must already be linked to that BB project and the thread
+must belong to it. A claim moves a backlog or todo task to `in_progress` and
+attaches the thread in one transaction. Repeating the successful claim for
+that in-progress task and thread is safe. A different attached thread or an
+ineligible task status yields `claim_conflict`. A project mismatch yields
+`project_mismatch`. These refusals use `{ ok: false, error: { code, message } }`.
+Success returns `{ ok: true, taskId, threadId, projectId }`. An inaccessible
+or missing target uses the standard RPC error.
+
+```sh
+bb plugin rpc list tasks --method tasks.v1.claim
+bb plugin rpc inspect tasks
+bb plugin rpc call tasks tasks.v1.claim --input-file <json-path> --json
+```
+
+Plugins can discover the method with
+`bb.sdk.plugins.experimental_discoverRpc({ method: "tasks.v1.claim" })` and
+call it with `bb.sdk.plugins.callRpc`.
+
 ## Invariants
 
 - Valid task statuses are `backlog`, `todo`, `in_progress`, `in_review`,

@@ -26,3 +26,27 @@ export const delegationRpcContract = defineRpcContract({
 });
 
 export type DelegationRpcContract = typeof delegationRpcContract;
+
+const claimTargetSchema = z.strictObject({
+  taskId: idSchema,
+  threadId: threadIdSchema,
+  projectId: z.string().startsWith("proj_"),
+});
+
+export const taskClaimRpcContract = defineRpcContract({
+  "tasks.v1.claim": {
+    experimental_description:
+      "Atomically start and attach a backlog or todo task to an existing thread in its linked BB project.",
+    input: claimTargetSchema,
+    output: z.discriminatedUnion("ok", [
+      claimTargetSchema.extend({ ok: z.literal(true) }),
+      z.strictObject({
+        ok: z.literal(false),
+        error: z.strictObject({
+          code: z.enum(["claim_conflict", "project_mismatch"]),
+          message: z.string(),
+        }),
+      }),
+    ]),
+  },
+});

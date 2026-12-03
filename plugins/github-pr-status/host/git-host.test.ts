@@ -60,6 +60,53 @@ const prView = { stdout: JSON.stringify({ url: PR_URL }) };
 
 describe("runPullRequestAction", () => {
   it.each([
+    [{ stdout: "true\n" }, { ok: true }],
+    [
+      { stderr: "gh: Head branch was modified (HTTP 409)\n", exit: 1 },
+      { ok: false, code: "head_changed" },
+    ],
+    [
+      { stderr: "gh: Merge queue required (HTTP 405)\n", exit: 1 },
+      { ok: false, message: expect.stringContaining("Merge queue required") },
+    ],
+  ])(
+    "pins an exact PR and SHA in the GitHub merge request",
+    async (response, expected) => {
+      const gh = await installFakeGh({ "api --hostname": response });
+      const cwd = await makeTempDir("bb-pr-matching-head-");
+      const sha = "a".repeat(40);
+
+      await expect(
+        runPullRequestAction({
+          cwd,
+          url: PR_URL,
+          action: {
+            operation: "mergeMatchingHead",
+            method: "squash",
+            expectedHeadSha: sha,
+          },
+        }),
+      ).resolves.toMatchObject(expected);
+      expect(await gh.readCalls()).toEqual([
+        [
+          "api",
+          "--hostname",
+          "github.com",
+          "--method",
+          "PUT",
+          "repos/acme/bb/pulls/42/merge",
+          "-f",
+          `sha=${sha}`,
+          "-f",
+          "merge_method=squash",
+          "--jq",
+          ".merged",
+        ],
+      ]);
+    },
+  );
+
+  it.each([
     ["ready", { operation: "ready" }, ["pr", "ready", PR_URL]],
     ["draft", { operation: "draft" }, ["pr", "ready", PR_URL, "--undo"]],
     [

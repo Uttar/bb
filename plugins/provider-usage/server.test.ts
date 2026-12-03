@@ -251,6 +251,23 @@ it("lists cheaply, fetches only the selected source/provider, preserves failed m
     expect(
       rpc.mock.calls.filter(([args]) => args.method === usageFetchMethod),
     ).toHaveLength(2);
+    const quotaInput = { machineIds: ["source:pool"], providerIds: ["codex"] };
+    const availableQuota = {
+      providerId: "codex",
+      status: "ok",
+      windows: [{ usedPercent: 42, resetsAt: null }],
+    };
+    await expect(
+      host.harness.behavior.callRpc("provider-usage.v1.getQuotas", quotaInput),
+    ).resolves.toEqual({
+      machines: [
+        {
+          id: "source:pool",
+          status: "connected",
+          providers: [availableQuota, availableQuota],
+        },
+      ],
+    });
     failure = true;
     expect(
       await host.harness.behavior.callRpc("getUsage", {
@@ -271,6 +288,24 @@ it("lists cheaply, fetches only the selected source/provider, preserves failed m
               refreshError: "Usage could not be refreshed.",
             },
             { usage: { status: "error", message: "Subscription required." } },
+          ],
+        },
+      ],
+    });
+    await expect(
+      host.harness.behavior.callRpc("provider-usage.v1.getQuotas", {
+        ...quotaInput,
+        providerIds: ["codex", "claude-code"],
+      }),
+    ).resolves.toEqual({
+      machines: [
+        {
+          id: "source:pool",
+          status: "connected",
+          providers: [
+            availableQuota,
+            { providerId: "codex", status: "unavailable", windows: [] },
+            { providerId: "claude-code", status: "error", windows: [] },
           ],
         },
       ],

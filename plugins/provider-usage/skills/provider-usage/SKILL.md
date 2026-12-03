@@ -40,3 +40,25 @@ bb plugin rpc list --method provider-usage.v1.listResources
 bb plugin rpc call <plugin-id> provider-usage.v1.listResources --input-file <json-path> --json
 bb plugin rpc call <plugin-id> provider-usage.v1.getResource --input-file <json-path> --json
 ```
+
+For automation, `provider-usage.v1.getQuotas` on `bb--provider-usage` reads
+quota percentages and reset times for visible sources. Pass `{ machineIds,
+providerIds }` with one or more provider IDs. Use `machineIds: null` for all
+visible machines and shared sources, or pass their IDs (shared sources use
+`source:<plugin-id>`).
+
+```sh
+bb plugin rpc list --method provider-usage.v1.getQuotas
+bb plugin rpc inspect bb--provider-usage
+bb plugin rpc call bb--provider-usage provider-usage.v1.getQuotas --input-file <json-path> --json
+```
+
+Plugins can discover the method with `bb.sdk.plugins.experimental_discoverRpc`
+and call it with `bb.sdk.plugins.callRpc`. The result contains `machines`
+with `id`, connection `status`, and `providers`. Each provider row has
+`providerId`, quota `status`, and `windows` with `usedPercent` and
+`resetsAt` (UTC timestamp or null). Multiple accounts can have the same
+provider ID. An absent row, an empty window list, or a status other than
+`ok` provides no quota measurement. Measurements can be cached for up to
+one minute. A failed refresh or disconnected resource has no windows. The
+response excludes account addresses, resource IDs, and provider error text.

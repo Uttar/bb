@@ -133,6 +133,88 @@ async function setup(options: {
 describe("GitHub PR Status server", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("exposes the observed head and refuses a stale head before invoking the host action", async () => {
+    const headSha = "a".repeat(40);
+    const fake = await setup({
+      callHost: (call) =>
+        viewResults(call, () => ({
+          outcome: "found",
+          pullRequest: view({ headRefOid: headSha }),
+        })),
+    });
+    await expect(
+      fake.harness.callRpc("pullRequests", { keys: ["env-1"] }),
+    ).resolves.toMatchObject({ "env-1": { pullRequest: { headSha } } });
+    await expect(
+      fake.harness.callRpc("github-pr-status.v1.mergeMatchingHead", {
+        environmentId: "env-1",
+        method: "merge",
+        expectedHeadSha: "b".repeat(40),
+      }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "head_changed" } });
+    expect(
+      fake.harness.experimental_hostRpcCalls.some(
+        ({ method }) => method === "act",
+      ),
+    ).toBe(false);
+    await fake.harness.dispose();
+  });
+
+  it.each([true, false])(
+    "forwards the checked head to the host and reports the result when merge succeeds: %s",
+    async (merged) => {
+      const headSha = "a".repeat(40);
+      const fake = await setup({
+        callHost(call) {
+          if (call.method === "views") {
+            return viewResults(call, () => ({
+              outcome: "found",
+              pullRequest: view({ headRefOid: headSha }),
+            }));
+          }
+          return merged
+            ? { ok: true }
+            : {
+                ok: false,
+                code: "head_changed",
+                message: "Pull request head changed",
+              };
+        },
+      });
+      await expect(
+        fake.harness.callRpc("github-pr-status.v1.mergeMatchingHead", {
+          environmentId: "env-1",
+          method: "rebase",
+          expectedHeadSha: headSha,
+        }),
+      ).resolves.toEqual(
+        merged
+          ? { ok: true, message: "Pull request merged" }
+          : {
+              ok: false,
+              error: {
+                code: "head_changed",
+                message: "Pull request head changed",
+              },
+            },
+      );
+      expect(
+        fake.harness.experimental_hostRpcCalls.find(
+          ({ method }) => method === "act",
+        )?.input,
+      ).toEqual({
+        path: "/work/env-1",
+        url: "https://github.com/acme/bb/pull/7",
+        action: {
+          operation: "mergeMatchingHead",
+          method: "rebase",
+          expectedHeadSha: headSha,
+        },
+      });
+      await fake.harness.dispose();
+    },
+  );
+
   it("keeps identical snapshots unchanged across a real plugin database reload", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const fake = await setup({});

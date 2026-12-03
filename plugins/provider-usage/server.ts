@@ -3,7 +3,7 @@ import {
   selectUsageResources,
 } from "./usage-normalization.js";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
-import { z } from "zod/mini";
+import { z } from "zod";
 import {
   usageSnapshotSchema,
   type ProviderUsage,
@@ -35,11 +35,49 @@ export const providerUsageRpcContract = defineRpcContract({
   getUsage: {
     input: z.strictObject({
       force: z.boolean(),
-      machineIds: z.nullable(z.array(z.string().check(z.minLength(1)))),
-      providerIds: z.array(z.string().check(z.minLength(1))),
-      maxAgeMs: z.number().check(z.int(), z.nonnegative()),
+      machineIds: z.array(z.string().min(1)).nullable(),
+      providerIds: z.array(z.string().min(1)),
+      maxAgeMs: z.number().int().nonnegative(),
     }),
     output: usageSnapshotSchema,
+  },
+});
+
+const quotaRpcContract = defineRpcContract({
+  "provider-usage.v1.getQuotas": {
+    experimental_description:
+      "Read visible provider quota percentages and reset times without account details.",
+    input: z.strictObject({
+      machineIds: providerUsageRpcContract.getUsage.input.shape.machineIds,
+      providerIds: z.array(z.string().min(1)).min(1),
+    }),
+    output: z.strictObject({
+      machines: z.array(
+        z.strictObject({
+          id: z.string(),
+          status: z.enum(["connected", "disconnected"]),
+          providers: z.array(
+            z.strictObject({
+              providerId: z.string(),
+              status: z.enum([
+                "ok",
+                "not_installed",
+                "unauthenticated",
+                "expired",
+                "error",
+                "unavailable",
+              ]),
+              windows: z.array(
+                z.strictObject({
+                  usedPercent: z.number(),
+                  resetsAt: z.nullable(z.iso.datetime()),
+                }),
+              ),
+            }),
+          ),
+        }),
+      ),
+    }),
   },
 });
 
@@ -382,6 +420,59 @@ export default function providerUsagePlugin(bb: BbPluginApi): void {
     return { machines };
   };
   bb.rpc.register(providerUsageRpcContract, { getUsage: readUsage });
+  bb.rpc.register(
+    quotaRpcContract,
+    {
+      async "provider-usage.v1.getQuotas"({ machineIds, providerIds }) {
+        const { machines } = await readUsage({
+          force: false,
+          machineIds,
+          providerIds,
+          maxAgeMs: 60_000,
+        });
+        return {
+          machines: machines
+            .filter(({ id }) => machineIds === null || machineIds.includes(id))
+            .map(({ id, status, providers }) => ({
+              id,
+              status,
+              providers: providers
+                .filter(({ providerId }) => providerIds.includes(providerId))
+                .map(({ providerId, refreshError, usage }) => {
+                  if (
+                    status === "disconnected" ||
+                    usage === null ||
+                    refreshError !== undefined
+                  ) {
+                    return {
+                      providerId,
+                      status: "unavailable" as const,
+                      windows: [],
+                    };
+                  }
+                  return {
+                    providerId,
+                    status: usage.status,
+                    windows:
+                      usage.status === "ok"
+                        ? usage.windows.map(({ usedPercent, resetsAt }) => {
+                            const reset = Date.parse(resetsAt ?? "");
+                            return {
+                              usedPercent,
+                              resetsAt: Number.isFinite(reset)
+                                ? new Date(reset).toISOString()
+                                : null,
+                            };
+                          })
+                        : [],
+                  };
+                }),
+            })),
+        };
+      },
+    },
+    { experimental_discoverable: true },
+  );
   const markDirty = () => {
     for (const value of measurements.values()) value.loadedAt = 0;
   };
