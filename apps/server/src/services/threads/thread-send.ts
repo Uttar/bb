@@ -1,3 +1,4 @@
+import { assertEnvironmentHandoffAvailable } from "./thread-handoff-admission.js";
 import { getEnvironment, getThread } from "@bb/db";
 import type { DbConnection, DbTransaction, EnvironmentRow } from "@bb/db";
 import type {
@@ -575,6 +576,7 @@ async function sendThreadMessageWithoutContextClear(
   const beforeAppendInTransaction: SendThreadMessageTransactionPreflight = ({
     tx,
   }) => {
+    assertEnvironmentHandoffAvailable(tx, environment.id, thread.id);
     args.beforeAppendInTransaction?.({ tx });
     if (deferredFirstTurnContext) {
       requireDeferredFirstTurnContextCurrent(tx, {

@@ -177,6 +177,7 @@ It lists primary and selected-only models. Use `--selected-model <model-id>` to 
 - `bb thread create`
 - `bb thread new`
 - `bb thread fork`
+- `bb thread handoff`
 - `bb thread list`
 - `bb thread show`
 - `bb thread get`

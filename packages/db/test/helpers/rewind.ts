@@ -166,7 +166,8 @@ export function dropPluginFailureLabelColumns(db: DbConnection): void {
   }
 }
 
-export function dropAccessCredentialsTable(db: DbConnection): void {
+export function rewindAccessAndAssignmentHandoffTables(db: DbConnection): void {
+  db.$client.exec("DROP TABLE IF EXISTS thread_assignment_handoffs");
   db.$client.exec("DROP TABLE IF EXISTS access_credentials");
 }
 
@@ -208,7 +209,7 @@ export function rewindQueuedMessageRecheckAtMigration(db: DbConnection): void {
   dropQueuedMessageRecheckAtColumn(db);
   dropProjectFolderSchema(db);
   dropServerAccessRouteTables(db);
-  dropAccessCredentialsTable(db);
+  rewindAccessAndAssignmentHandoffTables(db);
 }
 
 export function dropQueuedMessageRecheckAtColumn(db: DbConnection): void {

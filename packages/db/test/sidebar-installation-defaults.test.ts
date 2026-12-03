@@ -16,7 +16,7 @@ import {
   dropThreadParentNotificationsColumn,
   dropQueuedMessageDeliveryColumns,
   dropPluginFailureLabelColumns,
-  dropAccessCredentialsTable,
+  rewindAccessAndAssignmentHandoffTables,
   dropPluginMarketplaceEnabledColumn,
   rewindMachineTeardownRecoveryColumns,
   dropEnvironmentHoldColumns,
@@ -114,7 +114,7 @@ describe.each(["project", "thread", "preference"] as const)(
           dropServerAccessRouteTables(db);
           dropPluginFailureLabelColumns(db);
           rewindMachineTeardownRecoveryColumns(db);
-          dropAccessCredentialsTable(db);
+          rewindAccessAndAssignmentHandoffTables(db);
           dropPluginMarketplaceEnabledColumn(db);
           dropQueuedMessageRecheckAtColumn(db);
           dropProjectFolderSchema(db);

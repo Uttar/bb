@@ -11,6 +11,7 @@ import { registerPaneCommand } from "./pane.js";
 import { registerOrganizationCommands } from "./organization.js";
 import { registerShowCommand } from "./show.js";
 import { registerSpawnCommand } from "./spawn.js";
+import { registerAssignmentHandoffCommand } from "./assignment-handoff.js";
 import { registerForkCommand } from "./fork.js";
 import { registerTransferCommands } from "./transfer.js";
 import { registerWaitCommand } from "./wait.js";
@@ -23,6 +24,7 @@ export function registerThreadCommands(
   registerWaitCommand(thread, getUrl);
   registerSpawnCommand(thread, getUrl);
   registerForkCommand(thread, getUrl);
+  registerAssignmentHandoffCommand(thread, getUrl);
   registerListCommand(thread, getUrl);
   registerCountCommand(thread, getUrl);
   registerContextCommand(thread, getUrl);

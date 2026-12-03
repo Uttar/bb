@@ -1,3 +1,4 @@
+import { assertEnvironmentHandoffAvailable } from "./thread-handoff-admission.js";
 import {
   isAppUpdateSendHoldSet,
   claimNextQueuedThreadMessageGroup,
@@ -215,6 +216,11 @@ export async function createQueuedMessageForThread(
         if (!currentThread) {
           throw new ApiError(404, "thread_not_found", "Thread not found");
         }
+        assertEnvironmentHandoffAvailable(
+          tx,
+          currentThread.environmentId,
+          currentThread.id,
+        );
         const { hasProviderSession } = admitQueuedMessage(tx, currentThread);
         const queuedMessage = createQueuedThreadMessageInTransaction(tx, {
           threadId: thread.id,

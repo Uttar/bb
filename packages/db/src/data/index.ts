@@ -50,3 +50,5 @@ export * from "./thread-sections.js";
 export * from "./thread-tabs.js";
 export * from "./threads.js";
 export * from "./ui-preferences.js";
+
+export * from "./thread-assignment-handoffs.js";

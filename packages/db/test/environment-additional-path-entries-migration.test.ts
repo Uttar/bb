@@ -8,7 +8,7 @@ import {
   upsertHost,
 } from "../src/index.js";
 import {
-  dropAccessCredentialsTable,
+  rewindAccessAndAssignmentHandoffTables,
   rewindThreadFailureKindColumn,
 } from "./helpers/rewind.js";
 
@@ -38,7 +38,7 @@ it("turns each recorded additional path into an entry that replaces nothing, in 
       .prepare("DELETE FROM __drizzle_migrations WHERE created_at >= ?")
       .run(ADDITIONAL_PATH_ENTRIES_MIGRATION_TIMESTAMP);
     rewindThreadFailureKindColumn(db);
-    dropAccessCredentialsTable(db);
+    rewindAccessAndAssignmentHandoffTables(db);
     db.$client
       .prepare("UPDATE environments SET additional_paths = ? WHERE id = ?")
       .run(JSON.stringify(["/work/b", "/work/a"]), withFolders.id);

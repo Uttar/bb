@@ -141,6 +141,20 @@ Handoff:
   --section, and --prompt 'Continue from @thread:THREAD_ID ...'; SDK callers
   pass the same fields to threads.spawn.
 
+Transferring a stopped assignment:
+
+  bb thread handoff <thread-id> --project <project-id> --environment <environment-id> --request-id <id> --prompt "Continue the assignment" [--json]
+
+    --prompt-file <path>  Read the first message from a file, or use `-` for stdin
+    --title <title>       Name the successor
+
+  Stop the visible source thread first and wait for BB to confirm the stop.
+  BB admits the transfer when the source queue is empty, the source has no
+  unresolved interactions, and its environment has no concurrent work.
+  The command prints the successor ID. `--json` also reports the source, project,
+  and environment IDs. Keep the same request ID and input when retrying after
+  an uncertain reply.
+
 Forking:
 
   bb thread fork <source-thread-id> [options]

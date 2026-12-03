@@ -851,6 +851,29 @@ export const threadRunStates = sqliteTable(
   ],
 );
 
+export const threadAssignmentHandoffs = sqliteTable(
+  "thread_assignment_handoffs",
+  {
+    sourceThreadId: text("source_thread_id").primaryKey(),
+    successorThreadId: text("successor_thread_id").notNull(),
+    environmentId: text("environment_id").notNull(),
+    projectId: text("project_id").notNull(),
+    requestId: text("request_id").notNull(),
+    permissionMode: text("permission_mode").$type<PermissionMode>().notNull(),
+    requestHash: text("request_hash").notNull(),
+    createdAt: integer("created_at").notNull(),
+    releasedAt: integer("released_at"),
+  },
+  (t) => [
+    uniqueIndex("thread_assignment_handoffs_successor_thread_id_unique").on(
+      t.successorThreadId,
+    ),
+    uniqueIndex("thread_assignment_handoffs_active_environment_idx")
+      .on(t.environmentId)
+      .where(sql`${t.releasedAt} IS NULL`),
+  ],
+);
+
 export const threadPluginMetadata = sqliteTable(
   "thread_plugin_metadata",
   {

@@ -114,6 +114,8 @@ import {
   type UpdateProjectSourceFolderRequest,
   type CreateQueuedMessageRequest,
   type CreateThreadSectionRequest,
+  type ThreadAssignmentHandoffRequest,
+  type ThreadAssignmentHandoffReceipt,
   type CreateThreadRequest,
   type EditMessageRequest,
   type EditMessageResponse,
@@ -321,6 +323,7 @@ import {
   createQueuedMessageRequestSchema,
   queuedMessageListQuerySchema,
   updateQueuedMessageRequestSchema,
+  threadAssignmentHandoffRequestSchema,
   createThreadRequestSchema,
   forkThreadRequestSchema,
   updateThreadPluginMetadataRequestSchema,
@@ -1533,6 +1536,20 @@ export const publicApiRoutes = {
         createThreadRequestSchema,
       ),
       response: jsonResponse<ThreadResponse>({ status: 201 }),
+    }),
+    assignmentHandoffVersion: defineRoute({
+      path: "/threads/assignment-handoff",
+      method: "get",
+      request: noRequest(),
+      response: jsonResponse<{ version: 1 }>(),
+    }),
+    assignmentHandoffV1: defineRoute({
+      path: "/threads/assignment-handoff/v1",
+      method: "post",
+      request: jsonRequest<EmptyInput, ThreadAssignmentHandoffRequest>(
+        threadAssignmentHandoffRequestSchema,
+      ),
+      response: jsonResponse<ThreadAssignmentHandoffReceipt>(),
     }),
     fork: defineRoute({
       path: "/threads/fork",

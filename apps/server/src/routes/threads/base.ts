@@ -410,6 +410,10 @@ export function registerThreadBaseRoutes(app: Hono, deps: AppDeps): void {
     return context.json(toThreadResponseFromThread(deps, { thread }), 201);
   });
 
+  get(routes.assignmentHandoffVersion, (context) => {
+    return context.json({ version: 1 as const });
+  });
+
   get(routes.get, (context, query) => {
     const thread = requirePublicThread(deps.db, context.req.param("id"));
     return context.json(

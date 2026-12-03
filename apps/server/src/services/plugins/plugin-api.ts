@@ -416,6 +416,11 @@ function wrapSdkForPlugin(
           sdk.threads.fork(withPluginThreadAttribution(args, pluginId)),
         );
       },
+      experimental_handoff(args) {
+        return threadEventGate.track(() =>
+          sdk.threads.experimental_handoff(args),
+        );
+      },
       spawn(args: ThreadSpawnArgs) {
         return threadEventGate.track(() =>
           sdk.threads.spawn(withPluginThreadAttribution(args, pluginId)),

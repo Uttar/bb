@@ -106,6 +106,11 @@ import {
 } from "./dispatch-author.js";
 import type { TurnRequestRetryMarker } from "./thread-events.js";
 import { restoreInterruptedThreadStartupRequest } from "./thread-provisioning.js";
+import {
+  assertEnvironmentHandoffAvailable,
+  assertHandoffFirstMessage,
+  constrainHandoffStartPermission,
+} from "./thread-handoff-admission.js";
 import { markTurnTraceSpan } from "../system/turn-trace.js";
 
 export const pendingThreadStartContextSchema = z.object({
@@ -445,6 +450,7 @@ async function runDispatchAttempt(
     startedOnBehalfOf: args.startedOnBehalfOf,
   });
   const claimed = args.source.kind === "drain" ? args.source.claimed : null;
+  if (firstDispatch) assertHandoffFirstMessage(deps.db, thread, claimed);
   const sendNow = args.source.kind === "drain" && args.source.sendNow;
   const respectManualStopPause =
     args.source.kind === "drain" && args.source.respectManualStopPause;
@@ -954,6 +960,7 @@ async function admitPendingThread(
         // flip that loses to a concurrent attempt rolls the consumption back,
         // so the row stays claimed for the caller to hand back rather than
         // being deleted under a message that never dispatched.
+        assertHandoffFirstMessage(tx, args.thread, args.claimed);
         if (args.claimed !== null && args.claimed.length > 0) {
           consumeClaimedRows(
             args.claimed,
@@ -971,11 +978,25 @@ async function admitPendingThread(
         }
         const starting = getThread(tx, args.thread.id);
         if (starting === null) throw new PendingThreadAdmissionLost();
+        const environmentId =
+          startContext.environmentIntent.type === "reuse"
+            ? startContext.environmentIntent.environmentId
+            : null;
+        assertEnvironmentHandoffAvailable(tx, environmentId, args.thread.id);
+        const permissionMode =
+          environmentId === null
+            ? execution.permissionMode
+            : constrainHandoffStartPermission(deps, {
+                environmentId,
+                threadId: starting.id,
+                providerId: starting.providerId,
+                permissionMode: execution.permissionMode,
+              });
         const { messageSequence } = requestThreadProvision(deps, {
           author: args.author,
           thread: starting,
           environmentIntent: startContext.environmentIntent,
-          execution,
+          execution: { ...execution, permissionMode },
           fork: startContext.fork,
           input: args.payload.input,
           originPluginId: args.originPluginId,

@@ -6580,3 +6580,17 @@ roots retain their manual order. Other sort modes retain their existing behavior
 Before stabilizing, confirm that durable status transitions are the right
 activity boundary for sidebar consumers, whether background activity should be
 represented separately, and whether the legacy-zero sentinel should remain.
+
+## Assignment handoff (`PluginBbSdk.threads.experimental_handoff` and `experimental_handoffVersion`)
+
+Version 1 atomically records one successor for a manually stopped thread in its
+existing project environment. The plugin server SDK uses its authenticated
+plugin identity. The CLI uses the same server operation with the user's
+authority. The normal thread-create and dispatch paths check the same
+environment reservation.
+
+Docs: Plugin Guide, The bb SDK (`plugins/plugin-api-docs/src/surfaces.ts`).
+Before stabilization, verify Agent Lead recovery after a server restart
+between the commit and the receipt, the queued successor's behavior through a
+package rollback, and whether a separately authorized provider change belongs
+in a later version.

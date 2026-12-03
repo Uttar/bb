@@ -92,6 +92,37 @@ export {
   THREAD_COUNT_ROOT_PARENT,
   THREAD_MESSAGE_CONTEXT_LIMIT,
 } from "./thread-client-constants.js";
+export const threadAssignmentHandoffRequestSchema = z.strictObject({
+  projectId: z.string().regex(/^proj_[a-z0-9]+$/),
+  sourceThreadId: rawThreadIdSchema,
+  environmentId: z.string().regex(/^env_[a-z0-9]+$/),
+  requestId: z
+    .string()
+    .min(1)
+    .max(128)
+    .regex(/^[A-Za-z0-9_.:-]+$/),
+  prompt: z
+    .string()
+    .min(1)
+    .max(256_000)
+    .refine((value) => value.trim().length > 0),
+  title: z.string().trim().min(1).max(512).optional(),
+  pluginMetadata: pluginMetadataSchema.optional(),
+});
+export type ThreadAssignmentHandoffRequest = z.infer<
+  typeof threadAssignmentHandoffRequestSchema
+>;
+
+export const threadAssignmentHandoffReceiptSchema = z.strictObject({
+  projectId: z.string(),
+  sourceThreadId: rawThreadIdSchema,
+  environmentId: z.string(),
+  successorThreadId: rawThreadIdSchema,
+});
+export type ThreadAssignmentHandoffReceipt = z.infer<
+  typeof threadAssignmentHandoffReceiptSchema
+>;
+
 export const sendMessageModeSchema = z.enum([
   "queue-if-active",
   "steer-if-active",

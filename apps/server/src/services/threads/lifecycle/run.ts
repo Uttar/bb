@@ -5,6 +5,7 @@ import {
   getLatestThreadSequence,
   getThread,
   readThreadRunState,
+  releaseThreadAssignmentHandoff,
   writeThreadLifecycleStateInTransaction,
   type DbNotifier,
   type DbQueryConnection,
@@ -278,6 +279,12 @@ export function runThreadLifecycleInTransaction(
     throw new Error(
       `Thread ${threadId} lifecycle state changed during ${input.type}`,
     );
+  }
+  if (
+    state.status !== written.thread.status &&
+    (written.thread.status === "idle" || written.thread.status === "error")
+  ) {
+    releaseThreadAssignmentHandoff(deps.db, threadId);
   }
   const appended = new Set<ThreadEventType>();
   const postCommit: ThreadLifecycleEffect[] = [];

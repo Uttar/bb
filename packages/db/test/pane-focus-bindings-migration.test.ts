@@ -14,7 +14,7 @@ import {
   dropThreadParentNotificationsColumn,
   dropQueuedMessageDeliveryColumns,
   dropPluginFailureLabelColumns,
-  dropAccessCredentialsTable,
+  rewindAccessAndAssignmentHandoffTables,
   dropPluginMarketplaceEnabledColumn,
   rewindMachineTeardownRecoveryColumns,
   dropEnvironmentHoldColumns,
@@ -76,7 +76,7 @@ function upgradeDatabase(overrides: AppKeybindingOverrides | undefined) {
   dropServerAccessRouteTables(db);
   dropPluginFailureLabelColumns(db);
   rewindMachineTeardownRecoveryColumns(db);
-  dropAccessCredentialsTable(db);
+  rewindAccessAndAssignmentHandoffTables(db);
   dropPluginMarketplaceEnabledColumn(db);
   dropQueuedMessageRecheckAtColumn(db);
   dropProjectFolderSchema(db);

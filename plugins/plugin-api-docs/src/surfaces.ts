@@ -1815,7 +1815,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
         summary:
           "Use bb's own API from plugin server code. With this, a plugin can:",
         bullets: [
-          "Create threads attributed to the plugin, send messages, and manage projects and machines",
+          "Create and transfer your plugin’s threads, send messages, and manage projects and machines",
           "Run plugin updates and provider CLI installs in the background and follow them to the end",
           "Find plugin releases outside the saved version range and change the range to take one",
           "Retry failed environment cleanup with recover: true after inspecting processes using the workspace",
@@ -1829,6 +1829,10 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "Filter and rank picker options with bb's own fuzzy search, experimental_searchPickerOptions({ options, query, getLabel, getAliases }) from @get-bb/plugin-sdk/app",
           "Read a removed machine's name with sdk.hosts.get({ hostId, includeRemoved: true }), which returns it disconnected instead of failing with 404",
           "Narrow a rejected bb.sdk call with error instanceof experimental_BbHttpError from @get-bb/plugin-sdk, then read status, code (the server's error code or null) and body; it matches errors thrown by the host's copy of the SDK",
+          "Call sdk.threads.experimental_handoffVersion() and check for version 1 before enabling assignment transfer. An older host may lack the SDK method or HTTP route",
+          "Call sdk.threads.experimental_handoff({ projectId, sourceThreadId, environmentId, requestId, prompt, title?, pluginMetadata? }) for a stopped thread attributed to your plugin. Optional metadata seeds your plugin's namespace. Persist the request ID and payload until you receive the receipt",
+          "The receipt contains projectId, sourceThreadId, environmentId and successorThreadId, including while BB queues the first turn. Retry the same request after transport failure. A changed intent or second assignment, unfinished stop or work in the environment can return HTTP 409. Unavailable sources return HTTP 404",
+          "BB copies the source provider and recorded execution profile, caps permissions at the machine limit and records the thread lineage. The source timeline stays available",
         ],
         apiSymbols: [
           "BbPluginApi",
@@ -1863,6 +1867,8 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "PluginBbSdk.threads.experimental_listCascade",
           "PluginBbSdk.threads.experimental_regenerateTitle",
           "PluginBbSdk.threads.experimental_headState",
+          "PluginBbSdk.threads.experimental_handoff",
+          "PluginBbSdk.threads.experimental_handoffVersion",
         ],
         firstParty: [
           "Account Pooler [Experimental]",

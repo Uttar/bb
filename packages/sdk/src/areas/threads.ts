@@ -15,11 +15,14 @@ import {
 } from "@bb/domain";
 import {
   DEFAULT_TURN_RETRY_REASON,
+  threadAssignmentHandoffReceiptSchema,
   threadImportResponseSchema,
   threadTabsResponseSchema,
 } from "@bb/server-contract";
 import type {
   CreateQueuedMessageRequest,
+  ThreadAssignmentHandoffRequest,
+  ThreadAssignmentHandoffReceipt,
   CreateThreadRequest,
   QueuedMessageListQuery,
   EditMessageRequest,
@@ -783,6 +786,10 @@ export interface ThreadsArea {
   retry(args: ThreadRetryArgs): Promise<ThreadRetryResult>;
   search(args: ThreadSearchArgs): Promise<ThreadSearchResult>;
   send(args: ThreadSendArgs): Promise<ThreadSendResult>;
+  experimental_handoffVersion(): Promise<{ version: 1 }>;
+  experimental_handoff(
+    args: ThreadAssignmentHandoffRequest,
+  ): Promise<ThreadAssignmentHandoffReceipt>;
   spawn(args: ThreadSpawnArgs): Promise<ThreadSpawnResult>;
   /**
    * Stop the thread's work and release its loaded runtime. An explicit stop
@@ -1711,6 +1718,20 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
           param: { id: input.threadId },
           json: retryJson(input),
         }),
+      );
+    },
+    async experimental_handoffVersion() {
+      return transport.readJson(
+        transport.api.v1.threads["assignment-handoff"].$get(),
+      );
+    },
+    async experimental_handoff(input) {
+      return threadAssignmentHandoffReceiptSchema.parse(
+        await transport.readJson(
+          transport.api.v1.threads["assignment-handoff"].v1.$post({
+            json: input,
+          }),
+        ),
       );
     },
     async spawn(input) {

@@ -11,7 +11,7 @@ import {
   dropThreadParentNotificationsColumn,
   dropQueuedMessageDeliveryColumns,
   dropPluginFailureLabelColumns,
-  dropAccessCredentialsTable,
+  rewindAccessAndAssignmentHandoffTables,
   dropPluginMarketplaceEnabledColumn,
   rewindMachineTeardownRecoveryColumns,
   dropEnvironmentHoldColumns,
@@ -79,7 +79,7 @@ function rewoundDatabase(): { db: DbConnection; threadId: string } {
   dropServerAccessRouteTables(db);
   dropPluginFailureLabelColumns(db);
   rewindMachineTeardownRecoveryColumns(db);
-  dropAccessCredentialsTable(db);
+  rewindAccessAndAssignmentHandoffTables(db);
   dropPluginMarketplaceEnabledColumn(db);
   dropQueuedMessageRecheckAtColumn(db);
   dropProjectFolderSchema(db);

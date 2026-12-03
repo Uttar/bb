@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createConnection, migrate } from "../src/index.js";
 import {
   dropPluginFailureLabelColumns,
-  dropAccessCredentialsTable,
+  rewindAccessAndAssignmentHandoffTables,
   dropPluginMarketplaceEnabledColumn,
   rewindMachineTeardownRecoveryColumns,
   dropEnvironmentHoldColumns,
@@ -30,7 +30,7 @@ function databaseBeforeHandoff(
   dropServerAccessRouteTables(db);
   dropPluginFailureLabelColumns(db);
   rewindMachineTeardownRecoveryColumns(db);
-  dropAccessCredentialsTable(db);
+  rewindAccessAndAssignmentHandoffTables(db);
   dropPluginMarketplaceEnabledColumn(db);
   dropQueuedMessageRecheckAtColumn(db);
   dropProjectFolderSchema(db);

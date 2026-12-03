@@ -1,3 +1,6 @@
+import { getRequestAccess } from "../../request-access.js";
+import { PLUGIN_RPC_CALLER_HEADER } from "../../services/plugins/plugin-rpc-caller.js";
+import { handoffThreadAssignment } from "../../services/threads/thread-assignment-handoff.js";
 import {
   operationComplete,
   operationInProgress,
@@ -224,6 +227,22 @@ export function registerThreadActionRoutes(
     onValidationError: (msg) => new ApiError(400, "invalid_request", msg),
   });
   const routes = publicApiRoutes.threads;
+
+  post(routes.assignmentHandoffV1, (context, payload) => {
+    const caller = plugins.resolveRpcCaller(
+      context.req.header(PLUGIN_RPC_CALLER_HEADER),
+    );
+    if (!caller.ok || getRequestAccess(context).kind !== "owner") {
+      throw new ApiError(
+        403,
+        "forbidden",
+        "Assignment handoff requires owner access",
+      );
+    }
+    const pluginId =
+      caller.caller.kind === "plugin" ? caller.caller.pluginId : null;
+    return context.json(handoffThreadAssignment(deps, payload, pluginId));
+  });
 
   post(routes.send, async (context, payload) => {
     const thread = requirePublicThread(deps.db, context.req.param("id"));

@@ -29,6 +29,7 @@ import {
 } from "../plugins/plugin-thread-events.js";
 import { toThreadQueuedMessage } from "./thread-queued-messages.js";
 import { assertThreadHostAcceptsWork } from "./thread-host-admission.js";
+import { assertEnvironmentHandoffAvailable } from "./thread-handoff-admission.js";
 import { ensureThreadQueueIsWritable } from "./thread-send.js";
 
 type QueueWaitDeps = { db: DbQueryConnection; hub: DbNotifier };
@@ -133,6 +134,11 @@ export function recordQueuedMessageWait(
         if (!currentThread) {
           throw new ApiError(404, "thread_not_found", "Thread not found");
         }
+        assertEnvironmentHandoffAvailable(
+          tx,
+          currentThread.environmentId,
+          currentThread.id,
+        );
         ensureThreadQueueIsWritable(currentThread);
         assertThreadHostAcceptsWork(tx, args.thread);
         const created = createQueuedThreadMessageInTransaction(tx, {
