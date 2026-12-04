@@ -85,6 +85,10 @@ export const liveThread = and(
 
 export const threadHoldsEnvironment = or(
   liveThread,
+  nonDeletedThreads(
+    isNotNull(threads.archivedAt),
+    eq(threads.archivePreservesEnvironment, true),
+  ),
   inArray(threads.status, ["stopping", "active"]),
 );
 
@@ -1783,6 +1787,7 @@ export function listArchivedThreadsPendingTeardown(
   const archived = and(
     isNotNull(threads.archivedAt),
     isNull(threads.deletedAt),
+    eq(threads.archivePreservesEnvironment, false),
   );
   return db
     .select(selection)
@@ -2625,6 +2630,7 @@ export function markThreadDeleted(
     .update(threads)
     .set({
       deletedAt: args.deletedAt ?? Date.now(),
+      archivePreservesEnvironment: false,
       updatedAt: Date.now(),
     })
     .where(
@@ -2666,24 +2672,49 @@ export function archiveThread(
   notifier: DbNotifier,
   id: string,
 ) {
+  return archiveThreadRows(db, notifier, id, false);
+}
+
+export function archiveThreadPreservingEnvironment(
+  db: DbTransaction,
+  notifier: DbNotifier,
+  id: string,
+) {
+  return archiveThreadRows(db, notifier, id, true);
+}
+
+function archiveThreadRows(
+  db: ThreadWriteConnection,
+  notifier: DbNotifier,
+  id: string,
+  preserveEnvironment: boolean,
+) {
   const now = Date.now();
   const updated = db.transaction((tx) => {
     const archived = tx
       .update(threads)
-      .set({ archivedAt: now, updatedAt: now })
+      .set({
+        archivedAt: now,
+        archivePreservesEnvironment: preserveEnvironment,
+        updatedAt: now,
+      })
       .where(
         and(
-          inArray(threads.id, lifecycleThreadTreeIdsForThread(id)),
+          preserveEnvironment
+            ? eq(threads.id, id)
+            : inArray(threads.id, lifecycleThreadTreeIdsForThread(id)),
           liveThread,
         ),
       )
       .returning()
       .all();
-    markThreadPruningPolicyWork(
-      tx,
-      archived.map((thread) => thread.id),
-      "rate-limits",
-    );
+    if (!preserveEnvironment) {
+      markThreadPruningPolicyWork(
+        tx,
+        archived.map((thread) => thread.id),
+        "rate-limits",
+      );
+    }
     return archived;
   });
   for (const thread of updated) {
@@ -2696,7 +2727,7 @@ export function archiveThread(
 }
 
 export function unarchiveThread(
-  db: DbConnection,
+  db: ThreadWriteConnection,
   notifier: DbNotifier,
   id: string,
 ) {
@@ -2712,7 +2743,11 @@ export function unarchiveThread(
       const now = Date.now();
       const unarchived = tx
         .update(threads)
-        .set({ archivedAt: null, updatedAt: now })
+        .set({
+          archivedAt: null,
+          archivePreservesEnvironment: false,
+          updatedAt: now,
+        })
         .where(and(eq(threads.id, id), isNotNull(threads.archivedAt)))
         .returning()
         .get();

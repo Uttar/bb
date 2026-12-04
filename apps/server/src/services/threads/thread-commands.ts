@@ -496,7 +496,12 @@ export function dispatchArchivedThreadProviderArchiveCommand(
   args: DispatchArchivedThreadProviderArchiveCommandArgs,
 ): boolean {
   const thread = getThread(deps.db, args.threadId);
-  if (!thread || thread.archivedAt === null || thread.deletedAt !== null) {
+  if (
+    !thread ||
+    thread.archivedAt === null ||
+    thread.deletedAt !== null ||
+    thread.archivePreservesEnvironment
+  ) {
     return false;
   }
 

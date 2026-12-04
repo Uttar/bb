@@ -737,6 +737,11 @@ export const threads = sqliteTable(
       .notNull()
       .default("auto"),
     archivedAt: integer("archived_at"),
+    archivePreservesEnvironment: integer("archive_preserves_environment", {
+      mode: "boolean",
+    })
+      .notNull()
+      .default(false),
     pinnedAt: integer("pinned_at"),
     pinSortKey: text("pin_sort_key"),
     deletedAt: integer("deleted_at"),

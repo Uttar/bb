@@ -34,6 +34,7 @@ import type {
   QueuedMessageEditHoldResponse,
   SendQueuedMessageResponse,
   ThreadArchiveAllResponse,
+  ThreadPreservingArchiveResponse,
   ThreadBackgroundTasksResponse,
   ThreadChildSummaryResponse,
   ThreadImportResponse,
@@ -660,6 +661,15 @@ export interface ThreadsArea {
   experimental_runtimeMetrics(args: ThreadActionArgs): Promise<RuntimeMetrics>;
   archive(args: ThreadActionArgs): Promise<ThreadArchiveResult>;
   archiveAll(args: ThreadActionArgs): Promise<ThreadArchiveAllResult>;
+  experimental_previewPreservingArchive(
+    args: ThreadActionArgs,
+  ): Promise<ThreadPreservingArchiveResponse>;
+  experimental_archivePreservingEnvironment(
+    args: ThreadActionArgs,
+  ): Promise<ThreadPreservingArchiveResponse>;
+  experimental_unarchivePreservingEnvironment(
+    args: ThreadActionArgs,
+  ): Promise<ThreadPreservingArchiveResponse>;
   /** Experimental: see docs/api_to_audit.md. */
   experimental_backgroundTasks: ThreadBackgroundTasksArea;
   childSummary(args: ThreadStatusArgs): Promise<ThreadChildSummaryResult>;
@@ -1392,6 +1402,31 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
   return {
     archive: archiveAll,
     archiveAll,
+    async experimental_previewPreservingArchive(input) {
+      return transport.readJson(
+        transport.api.v1.threads[":id"]["archive-preserving-environment"].$get({
+          param: { id: input.threadId },
+        }),
+      );
+    },
+    async experimental_archivePreservingEnvironment(input) {
+      return transport.readJson(
+        transport.api.v1.threads[":id"]["archive-preserving-environment"].$post(
+          {
+            param: { id: input.threadId },
+          },
+        ),
+      );
+    },
+    async experimental_unarchivePreservingEnvironment(input) {
+      return transport.readJson(
+        transport.api.v1.threads[":id"][
+          "unarchive-preserving-environment"
+        ].$post({
+          param: { id: input.threadId },
+        }),
+      );
+    },
     async childSummary(input) {
       return transport.readJson(
         transport.api.v1.threads[":id"]["child-summary"].$get(

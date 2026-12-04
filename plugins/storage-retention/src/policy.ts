@@ -12,6 +12,7 @@ export type RetentionThread = Pick<
   | "lifecycleOwnerThreadId"
   | "visibility"
   | "archivedAt"
+  | "archivePreservesEnvironment"
   | "deletedAt"
   | "pinnedAt"
   | "updatedAt"
@@ -85,6 +86,7 @@ export function selectCandidates(
       if (
         thread.archivedAt !== null &&
         thread.archivedAt < cutoff &&
+        !thread.archivePreservesEnvironment &&
         thread.pinnedAt === null &&
         thread.status !== "active" &&
         thread.status !== "starting" &&
@@ -142,6 +144,7 @@ export function selectCandidates(
           (thread) =>
             thread.archivedAt !== null &&
             thread.archivedAt < cutoff &&
+            !thread.archivePreservesEnvironment &&
             thread.pinnedAt === null,
         )
       ) {

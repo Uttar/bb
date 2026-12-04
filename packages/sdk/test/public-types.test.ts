@@ -411,6 +411,9 @@ type ExpectedThreadSectionsKey = "create" | "delete" | "list" | "update";
 
 type ExpectedThreadsKey =
   | "experimental_runtimeMetrics"
+  | "experimental_previewPreservingArchive"
+  | "experimental_archivePreservingEnvironment"
+  | "experimental_unarchivePreservingEnvironment"
   | "experimental_handoff"
   | "experimental_handoffVersion"
   | "experimental_listAncestors"

@@ -89,11 +89,21 @@ Background tasks:
 
   bb thread archive [id]                   Archive a thread (and children/hidden forks)
     --self                                 Archive current thread
+    --preserve-environment                 Archive one thread and retain its workspace
+    --preserve-environment --preview       Check eligibility without changing the thread
 
   Archiving an already-archived thread keeps its original archive time and
   prints when it was archived; `--json` reports `alreadyArchived` and
   `archivedAt`. The server logs each archive and unarchive with the thread IDs
   and the caller (app, CLI with the calling BB_THREAD_ID, plugin, or API).
+
+  Workspace-preserving archive requires signed-in owner access, a ready
+  workspace with no pending retirement or teardown, and a visible idle or
+  failed thread with an empty queue, no pending work, and no live dependents.
+  The archive keeps the workspace and its machine out of automatic retirement
+  while the thread is archived. Restore it with
+  `bb thread unarchive <id> --preserve-environment`. An ordinary
+  `bb thread unarchive <id>` also restores a preserved archive.
 
   Archive is not a hard stop: for 30 seconds a running turn and the thread's
   terminals keep going, and unarchiving within that window leaves everything in
@@ -117,6 +127,7 @@ Background tasks:
 
   bb thread unarchive [id]                 Unarchive a thread
     --self                                 Unarchive current thread
+    --preserve-environment                 Restore a workspace-preserving archive
 
   bb thread export [id]                    Write the thread to a .jsonl.zst thread file
     --self                                 Export current thread

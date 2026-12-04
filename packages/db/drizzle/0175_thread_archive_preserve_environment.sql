@@ -1,0 +1,1 @@
+ALTER TABLE `threads` ADD `archive_preserves_environment` integer DEFAULT false NOT NULL;

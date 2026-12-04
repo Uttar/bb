@@ -171,6 +171,9 @@ function toPublicThread(thread: Thread): Thread {
     visibility: thread.visibility,
     parentNotifications: thread.parentNotifications,
     archivedAt: thread.archivedAt,
+    ...(thread.archivePreservesEnvironment
+      ? { archivePreservesEnvironment: true }
+      : {}),
     pinnedAt: thread.pinnedAt,
     deletedAt: thread.deletedAt,
     lastReadAt: thread.lastReadAt,

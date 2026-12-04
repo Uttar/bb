@@ -66,6 +66,10 @@ const THREAD_COLUMN_CHANGES: {
   visibility: () => ({ visibility: "hidden" }),
   parentNotifications: () => ({ parentNotifications: "off" }),
   archivedAt: () => ({ archivedAt: LATER }),
+  archivePreservesEnvironment: () => ({
+    archivePreservesEnvironment: true,
+    archivedAt: LATER,
+  }),
   pinnedAt: () => ({ pinnedAt: LATER }),
   pinSortKey: () => ({ pinSortKey: "a0" }),
   deletedAt: () => ({ deletedAt: LATER }),

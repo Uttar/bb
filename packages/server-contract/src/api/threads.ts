@@ -960,6 +960,15 @@ export type ThreadPaneActionResponse = z.infer<
   typeof threadPaneActionResponseSchema
 >;
 
+export const threadPreservingArchiveResponseSchema = z.object({
+  threadId: z.string().min(1),
+  environmentId: z.string().min(1),
+  archivedAt: z.number().int().nullable(),
+});
+export type ThreadPreservingArchiveResponse = z.infer<
+  typeof threadPreservingArchiveResponseSchema
+>;
+
 export const threadArchiveAllResponseSchema = z.object({
   ok: z.literal(true),
   archivedThreadIds: z.array(z.string().min(1)),

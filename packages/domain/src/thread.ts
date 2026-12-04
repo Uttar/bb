@@ -135,6 +135,7 @@ export const threadSchema = z.object({
   visibility: threadVisibilitySchema,
   parentNotifications: threadParentNotificationsSchema,
   archivedAt: z.number().nullable(),
+  archivePreservesEnvironment: z.boolean().optional(),
   pinnedAt: z.number().nullable(),
   deletedAt: z.number().nullable(),
   lastReadAt: z.number().nullable(),

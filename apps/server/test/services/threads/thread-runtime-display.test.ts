@@ -232,6 +232,7 @@ function createThreadListEntry(
 ): ThreadWithPendingInteractionState {
   return {
     ...args.thread,
+    archivePreservesEnvironment: false,
     modelOverride: null,
     reasoningLevelOverride: null,
     storageDeletedAt: null,

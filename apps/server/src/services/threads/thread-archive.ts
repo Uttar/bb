@@ -15,7 +15,7 @@ import {
   listNonDeletedChildThreads,
   listNonDeletedHiddenSourceThreads,
 } from "@bb/db";
-import type { EnvironmentRow } from "@bb/db";
+import type { DbQueryConnection, EnvironmentRow } from "@bb/db";
 import type { Thread } from "@bb/domain";
 import type { AppDeps } from "../../types.js";
 import {
@@ -47,7 +47,7 @@ interface ArchiveEnvironmentThreadsArgs {
 }
 
 interface ArchiveThreadAndChildrenArgs {
-  parentThread: Thread;
+  parentThread: ArchiveRoot;
 }
 
 function archiveThreadWithLifecycleEffects(
@@ -133,7 +133,7 @@ export function archiveThreadAndChildren(
 
 function archiveThreadTrees(
   deps: AppDeps,
-  roots: Thread[],
+  roots: ArchiveRoot[],
   resolveEnvironment: (
     thread: ArchiveThreadWithLifecycleEffectsArgs["thread"],
   ) => ArchiveThreadEnvironment | null,
@@ -145,7 +145,10 @@ function archiveThreadTrees(
   for (const thread of threads) {
     if (thread.deletedAt !== null) continue;
     if (thread.archivedAt !== null) {
-      if (!archiveUndoGraceKeepsTurnRunning(thread, Date.now()))
+      if (
+        !thread.archivePreservesEnvironment &&
+        !archiveUndoGraceKeepsTurnRunning(thread, Date.now())
+      )
         requestThreadStopForCurrentState(deps, thread);
       continue;
     }
@@ -163,9 +166,21 @@ function archiveThreadTrees(
   return archivedThreadIds;
 }
 
+export function hasLiveArchiveDependents(
+  db: DbQueryConnection,
+  thread: ArchiveRoot,
+): boolean {
+  return listArchiveCandidates(db, [thread]).some(
+    (candidate) =>
+      candidate.id !== thread.id &&
+      candidate.archivedAt === null &&
+      candidate.deletedAt === null,
+  );
+}
+
 export function listArchiveCascadeThreadIds(
   db: AppDeps["db"],
-  thread: Thread,
+  thread: ArchiveRoot,
 ): string[] {
   return listArchiveCandidates(db, [thread])
     .filter(
@@ -180,26 +195,28 @@ export function listArchiveCascadeThreadIds(
 
 export function countUnarchivedThreadDescendants(
   db: AppDeps["db"],
-  thread: Thread,
+  thread: ArchiveRoot,
 ): number {
   return listArchiveCascadeThreadIds(db, thread).length;
 }
 
-function listArchiveCandidates(db: AppDeps["db"], roots: Thread[]) {
-  type ArchiveCandidate = Pick<
-    Thread,
-    | "id"
-    | "environmentId"
-    | "status"
-    | "archivedAt"
-    | "deletedAt"
-    | "visibility"
-  >;
-  const pending: { thread: ArchiveCandidate; expanded: boolean }[] = [...roots]
+type ArchiveRoot = Pick<
+  Thread,
+  | "id"
+  | "environmentId"
+  | "status"
+  | "archivedAt"
+  | "archivePreservesEnvironment"
+  | "deletedAt"
+  | "visibility"
+>;
+
+function listArchiveCandidates(db: DbQueryConnection, roots: ArchiveRoot[]) {
+  const pending: { thread: ArchiveRoot; expanded: boolean }[] = [...roots]
     .reverse()
     .map((thread) => ({ thread, expanded: false }));
   const visited = new Set<string>();
-  const threads: ArchiveCandidate[] = [];
+  const threads: ArchiveRoot[] = [];
 
   while (pending.length > 0) {
     const entry = pending.pop();

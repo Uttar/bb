@@ -93,6 +93,31 @@ describe("retention eligibility", () => {
       })),
     ).toEqual([{ root: "eligible", members: ["eligible", "owned"] }]);
   });
+  it("keeps preserved archives out of cold storage and deletion plans", () => {
+    const result = selectCandidates(
+      [
+        thread("preserved", {
+          archivedAt: DAY,
+          archivePreservesEnvironment: true,
+        }),
+        thread("owner", { archivedAt: DAY }),
+        thread("preserved-dependent", {
+          lifecycleOwnerThreadId: "owner",
+          archivedAt: DAY,
+          archivePreservesEnvironment: true,
+        }),
+        thread("ordinary", { archivedAt: DAY }),
+      ],
+      { archiveAfterDays: null, coldStoreAfterDays: 30, deleteAfterDays: 30 },
+      NOW,
+    );
+    expect(result.coldStore.map((candidate) => candidate.rootId)).toEqual([
+      "ordinary",
+    ]);
+    expect(result.delete.map((candidate) => candidate.rootId)).toEqual([
+      "ordinary",
+    ]);
+  });
   it("does not archive provisioning threads or count shared descendants twice in a group", () => {
     const result = selectCandidates(
       [

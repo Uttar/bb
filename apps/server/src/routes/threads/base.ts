@@ -1,3 +1,4 @@
+import { getRequestAccess } from "../../request-access.js";
 import { operationComplete } from "../../services/lib/operation-response.js";
 import { countUnarchivedThreadDescendants } from "../../services/threads/thread-archive.js";
 import { listThreadCascades } from "../../services/threads/thread-cascade.js";
@@ -530,6 +531,21 @@ export function registerThreadBaseRoutes(app: Hono, deps: AppDeps): void {
       thread,
     });
     const dependents = listThreadDeletionTree(deps.db, thread.id);
+    const access = getRequestAccess(context);
+    if (
+      access.kind === "owner" &&
+      access.via === "plugin" &&
+      dependents.some(
+        (dependent) =>
+          dependent.deletedAt === null && dependent.archivePreservesEnvironment,
+      )
+    ) {
+      throw new ApiError(
+        409,
+        "thread_archive_preserved",
+        "A workspace-preserving archive holds this thread or one of its dependents",
+      );
+    }
     markThreadDeleted(deps.db, deps.hub, { threadId: thread.id });
     for (const dependent of dependents) {
       const deleted = getThread(deps.db, dependent.id);

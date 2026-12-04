@@ -238,7 +238,7 @@ const prepareGetProject = (db: DbQueryConnection) =>
     .where(eq(projects.id, placeholder("id")))
     .prepare();
 
-export function getProject(db: DbConnection, id: string) {
+export function getProject(db: DbQueryConnection, id: string) {
   return prepareCachedQuery(db, prepareGetProject).get({ id }) ?? null;
 }
 

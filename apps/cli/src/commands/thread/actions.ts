@@ -57,13 +57,13 @@ interface ThreadUpdateCommandOptions {
   parentNotifications?: string;
 }
 
-interface ThreadArchiveCommandOptions {
-  self?: boolean;
-  json?: boolean;
+interface ThreadArchiveCommandOptions extends ThreadUnarchiveCommandOptions {
+  preview?: boolean;
 }
 
 interface ThreadUnarchiveCommandOptions {
   self?: boolean;
+  preserveEnvironment?: boolean;
   json?: boolean;
 }
 
@@ -293,6 +293,11 @@ export function registerActionsCommands(
   parent
     .command("archive [id]")
     .description("Archive a thread")
+    .option(
+      "--preserve-environment",
+      "Archive only this thread and retain its workspace",
+    )
+    .option("--preview", "Check whether workspace-preserving archive can apply")
     .option("--self", "Target the current thread (from BB_THREAD_ID)")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -300,6 +305,32 @@ export function registerActionsCommands(
         async (id: string | undefined, opts: ThreadArchiveCommandOptions) => {
           const threadId = requireThreadIdOrSelf(id, opts);
           const sdk = createCliBbSdk(getUrl());
+          if (opts.preview && !opts.preserveEnvironment) {
+            throw new CliExitError(
+              "--preview requires --preserve-environment",
+              1,
+            );
+          }
+          if (opts.preserveEnvironment) {
+            const result = opts.preview
+              ? await sdk.threads.experimental_previewPreservingArchive({
+                  threadId,
+                })
+              : await sdk.threads.experimental_archivePreservingEnvironment({
+                  threadId,
+                });
+            if (outputJson(opts, result)) return;
+            if (opts.preview && result.archivedAt === null) {
+              console.log(
+                `Thread ${threadId} can be archived while retaining environment ${result.environmentId}`,
+              );
+            } else {
+              console.log(
+                `Thread ${threadId} is archived with environment ${result.environmentId} retained`,
+              );
+            }
+            return;
+          }
           let archivedThreadIds: string[];
           try {
             archivedThreadIds = (await sdk.threads.archive({ threadId }))
@@ -345,6 +376,7 @@ export function registerActionsCommands(
   parent
     .command("unarchive [id]")
     .description("Unarchive a thread")
+    .option("--preserve-environment", "Restore a workspace-preserving archive")
     .option("--self", "Target the current thread (from BB_THREAD_ID)")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -352,6 +384,17 @@ export function registerActionsCommands(
         async (id: string | undefined, opts: ThreadUnarchiveCommandOptions) => {
           const threadId = requireThreadIdOrSelf(id, opts);
           const sdk = createCliBbSdk(getUrl());
+          if (opts.preserveEnvironment) {
+            const result =
+              await sdk.threads.experimental_unarchivePreservingEnvironment({
+                threadId,
+              });
+            if (outputJson(opts, result)) return;
+            console.log(
+              `Thread ${threadId} unarchived in environment ${result.environmentId}`,
+            );
+            return;
+          }
           await sdk.threads.unarchive({ threadId });
           if (outputJson(opts, { ok: true, threadId })) return;
           console.log(`Thread ${threadId} unarchived`);

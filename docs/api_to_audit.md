@@ -6620,3 +6620,15 @@ use the signed-in owner API. The CLI uses the same environment and thread
 methods. Stabilization requires confirmed Agent Lead integration and review of
 generation attribution, cache limits, and platform coverage. See
 [the metrics contract](agent-lead-resource-metrics.md).
+
+### Workspace-preserving thread archive
+
+The experimental Threads SDK methods `experimental_previewPreservingArchive`,
+`experimental_archivePreservingEnvironment`, and
+`experimental_unarchivePreservingEnvironment` expose the owner-only server
+contract used by `bb thread archive/unarchive --preserve-environment`. The usual
+thread readers expose `archivePreservesEnvironment: true` for preserved
+archives. Storage & retention uses this field to exclude those threads. The
+ordinary unarchive handler also clears the hold and restores the thread.
+Stabilization requires verified Agent Lead adoption, compatible client
+discovery and agreed behavior for cascades and retirement refusals.

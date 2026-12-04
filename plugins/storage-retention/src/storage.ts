@@ -126,9 +126,13 @@ function withoutRemoved(scan: Scan, removal: Removal): Scan {
   };
 }
 const clearableArchived = (
-  thread: Pick<Thread, "archivedAt" | "pinnedAt" | "status">,
+  thread: Pick<
+    Thread,
+    "archivedAt" | "archivePreservesEnvironment" | "pinnedAt" | "status"
+  >,
 ) =>
   thread.archivedAt !== null &&
+  !thread.archivePreservesEnvironment &&
   thread.archivedAt + ARCHIVE_UNDO_GRACE_MS <= Date.now() &&
   thread.pinnedAt === null &&
   !["starting", "active", "stopping"].includes(thread.status);
@@ -249,7 +253,8 @@ function heldWorkspace(
     : null;
 }
 const threadHoldsEnvironment = (thread: Thread) =>
-  (thread.archivedAt === null && thread.deletedAt === null) ||
+  ((thread.archivedAt === null || thread.archivePreservesEnvironment) &&
+    thread.deletedAt === null) ||
   thread.status === "active" ||
   thread.status === "stopping";
 const retiredEnvironments = (environments: Environment[]) =>
@@ -1627,6 +1632,12 @@ export function createStorage(
       const current = await bb.sdk.threads.get({ threadId });
       if (["starting", "active", "stopping"].includes(current.status))
         throw new Error("Stop the thread before clearing its storage");
+      if (current.archivePreservesEnvironment) {
+        if (archivedAt !== null) return { ok: true as const };
+        throw new Error(
+          "Unarchive this thread before clearing its preserved storage",
+        );
+      }
       if (archivedAt !== null) {
         if (
           current.archivedAt !== archivedAt ||
@@ -1730,6 +1741,7 @@ export function createStorage(
         });
         if (
           thread.archivedAt !== entry.archived_at ||
+          thread.archivePreservesEnvironment ||
           thread.deletedAt !== null ||
           thread.pinnedAt !== null
         ) {
@@ -1779,6 +1791,7 @@ export function createStorage(
       for (const thread of threads.values())
         if (
           thread.archivedAt !== null &&
+          !thread.archivePreservesEnvironment &&
           thread.pinnedAt === null &&
           thread.deletedAt === null
         )

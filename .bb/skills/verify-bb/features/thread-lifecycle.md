@@ -79,3 +79,12 @@ the dependent host: tombstones and ownership remain until cleanup succeeds. Test
 different environments/hosts, archive/delete during asynchronous creation, and
 independent sidebar children/visible forks. Stop must not cascade. Use the server
 harness for deterministic failures and fresh CLI fixtures for observable APIs.
+
+
+## Workspace-preserving archive
+
+Run the migrated SQLite and HTTP scenario in `docs/agent-lead-preserving-archive.md`.
+Verify parallel archive retries return the same timestamp and preserve the
+last live thread's workspace. Restore through the legacy URL and verify
+history and workspace identity. Use the synthetic provider's retirement grace
+to inspect ordinary archive scheduling without executing teardown.

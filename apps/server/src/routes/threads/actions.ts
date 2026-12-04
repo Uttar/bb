@@ -1,4 +1,7 @@
-import { getRequestAccess } from "../../request-access.js";
+import {
+  getRequestAccess,
+  type RequestAccessReader,
+} from "../../request-access.js";
 import { PLUGIN_RPC_CALLER_HEADER } from "../../services/plugins/plugin-rpc-caller.js";
 import { handoffThreadAssignment } from "../../services/threads/thread-assignment-handoff.js";
 import {
@@ -93,6 +96,10 @@ import {
   requestThreadEnvironmentRestore,
   scheduleThreadProvisioningAdvance,
 } from "../../services/threads/thread-provisioning.js";
+import {
+  changeThreadPreservingArchive,
+  previewThreadPreservingArchive,
+} from "../../services/threads/thread-preserving-archive.js";
 import { archiveThreadAndChildren } from "../../services/threads/thread-archive.js";
 import {
   resolveRequestSource,
@@ -218,12 +225,27 @@ function assertPinnedThreadOrderResult(
   }
 }
 
+function requirePreservingArchiveOwner(context: RequestAccessReader): void {
+  const access = getRequestAccess(context);
+  if (
+    access.kind !== "owner" ||
+    access.via === "open" ||
+    access.via === "plugin"
+  ) {
+    throw new ApiError(
+      403,
+      "forbidden",
+      "Workspace-preserving archive requires owner access",
+    );
+  }
+}
+
 export function registerThreadActionRoutes(
   app: Hono,
   deps: AppDeps,
   plugins: { resolveRpcCaller: ResolvePluginRpcCaller },
 ): void {
-  const { post, patch, del } = typedRoutes<PublicApiSchema>(app, {
+  const { get, post, patch, del } = typedRoutes<PublicApiSchema>(app, {
     onValidationError: (msg) => new ApiError(400, "invalid_request", msg),
   });
   const routes = publicApiRoutes.threads;
@@ -678,10 +700,34 @@ export function registerThreadActionRoutes(
     });
   });
 
+  get(routes.previewPreservingArchive, (context) => {
+    requirePreservingArchiveOwner(context);
+    context.header("Cache-Control", "no-store");
+    return context.json(
+      previewThreadPreservingArchive(deps.db, context.req.param("id")),
+    );
+  });
+
+  post(routes.archivePreservingEnvironment, (context) => {
+    requirePreservingArchiveOwner(context);
+    return context.json(
+      changeThreadPreservingArchive(deps, context.req.param("id"), "archive"),
+    );
+  });
+
+  post(routes.unarchivePreservingEnvironment, (context) => {
+    requirePreservingArchiveOwner(context);
+    return context.json(
+      changeThreadPreservingArchive(deps, context.req.param("id"), "unarchive"),
+    );
+  });
+
   post(routes.unarchive, (context) => {
     const thread = requirePublicThread(deps.db, context.req.param("id"));
     if (thread.archivedAt === null) return context.json(operationComplete());
-    const providerThreadId = getLastProviderThreadId(deps, thread.id);
+    const providerThreadId = thread.archivePreservesEnvironment
+      ? null
+      : getLastProviderThreadId(deps, thread.id);
     if (!unarchiveThread(deps.db, deps.hub, thread.id)) {
       if (getThread(deps.db, thread.id)?.archivedAt === null)
         return context.json(operationComplete());
@@ -703,7 +749,8 @@ export function registerThreadActionRoutes(
     if (unarchivedThread !== null) {
       if (unarchivedThread.environmentId !== null)
         refreshProviderRetirement(deps, unarchivedThread.environmentId);
-      emitPluginThreadUnarchived(unarchivedThread);
+      if (!thread.archivePreservesEnvironment)
+        emitPluginThreadUnarchived(unarchivedThread);
     }
     const environment = thread.environmentId
       ? getEnvironment(deps.db, thread.environmentId)

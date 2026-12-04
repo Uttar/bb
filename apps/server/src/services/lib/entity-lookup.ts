@@ -10,7 +10,7 @@ import {
 } from "@bb/db";
 import type { EnvironmentRow, HostRow } from "@bb/db";
 import type { Host, HostType } from "@bb/domain";
-import type { DbConnection } from "@bb/db";
+import type { DbConnection, DbQueryConnection } from "@bb/db";
 import type { NotificationHub } from "../../ws/hub.js";
 import { ApiError } from "../../errors.js";
 import { teardownNeedsRecovery } from "./persisted-retry.js";
@@ -241,7 +241,7 @@ export function requirePublicStandardProject(
   return project;
 }
 
-function requireThread(db: DbConnection, threadId: string): ThreadRow {
+function requireThread(db: DbQueryConnection, threadId: string): ThreadRow {
   const thread = getThread(db, threadId);
   if (!thread) {
     throw new ApiError(404, "thread_not_found", "Thread not found");
@@ -250,7 +250,7 @@ function requireThread(db: DbConnection, threadId: string): ThreadRow {
 }
 
 export function requirePublicThread(
-  db: DbConnection,
+  db: DbQueryConnection,
   threadId: string,
 ): ThreadRow {
   const thread = requireThread(db, threadId);

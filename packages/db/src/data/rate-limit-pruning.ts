@@ -26,7 +26,8 @@ export function pruneRateLimitSnapshotWindow(
       sql`, `,
     )})
       AND ${isBeforeLatestThreadEvent(args.threadId)}
-      AND (EXISTS (SELECT 1 FROM threads WHERE id = ${args.threadId} AND archived_at IS NOT NULL)
+      AND (EXISTS (SELECT 1 FROM threads WHERE id = ${args.threadId}
+        AND archived_at IS NOT NULL AND archive_preserves_environment = 0)
         OR sequence < (SELECT sequence FROM events WHERE thread_id = ${args.threadId}
           AND type = 'provider/rateLimits/updated' ORDER BY sequence DESC LIMIT 1))
   `).changes;

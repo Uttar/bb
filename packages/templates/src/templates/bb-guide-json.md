@@ -64,6 +64,10 @@ the most-parsed commands ends with the same shape.
   bb thread archive <id> --json
     {ok, threadId, alreadyArchived, archivedAt, archivedThreadIds}    (archivedThreadIds lists only threads this call archived)
 
+  bb thread archive <id> --preserve-environment [--preview] --json
+  bb thread unarchive <id> --preserve-environment --json
+    {threadId, environmentId, archivedAt}    (archivedAt uses Unix milliseconds, or null for a live thread)
+
   bb thread spawn ... --json
     the created thread: {id, status, title, projectId, environmentId, ...}
 

@@ -244,6 +244,7 @@ import {
   type TerminalOutputResponse,
   type TerminalResizeRequest,
   type ThreadArchiveAllResponse,
+  type ThreadPreservingArchiveResponse,
   type ThreadImportForm,
   type ThreadImportResponse,
   type ThreadChildSummaryResponse,
@@ -1941,6 +1942,24 @@ export const publicApiRoutes = {
       method: "post",
       request: noRequest<PathId>(),
       response: jsonResponse<ThreadArchiveAllResponse>(),
+    }),
+    previewPreservingArchive: defineRoute({
+      path: "/threads/:id/archive-preserving-environment",
+      method: "get",
+      request: noRequest<PathId>(),
+      response: jsonResponse<ThreadPreservingArchiveResponse>(),
+    }),
+    archivePreservingEnvironment: defineRoute({
+      path: "/threads/:id/archive-preserving-environment",
+      method: "post",
+      request: noRequest<PathId>(),
+      response: jsonResponse<ThreadPreservingArchiveResponse>(),
+    }),
+    unarchivePreservingEnvironment: defineRoute({
+      path: "/threads/:id/unarchive-preserving-environment",
+      method: "post",
+      request: noRequest<PathId>(),
+      response: jsonResponse<ThreadPreservingArchiveResponse>(),
     }),
     unarchive: defineRoute({
       path: "/threads/:id/unarchive",
